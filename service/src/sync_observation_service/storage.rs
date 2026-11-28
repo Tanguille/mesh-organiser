@@ -171,6 +171,8 @@ pub(super) struct Stage {
     path: PathBuf,
     handle: File,
     // The descriptor stays locked until after cleanup; other processes skip it.
+    // Only Unix checks the descriptor after it is stored.
+    #[cfg_attr(not(unix), allow(dead_code))]
     lease: File,
     token: String,
     preserve: bool,
