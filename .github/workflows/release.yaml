@@ -140,6 +140,54 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
 
+  # tauri-action writes latest.json with API asset URLs
+  # (api.github.com/.../releases/assets/<id>). Unauthenticated, those count
+  # against GitHub's 60 requests/hour per IP API limit, so updater downloads
+  # can 403. Rewrite them to public download URLs (releases/download/<tag>/<asset>),
+  # which have no such limit. Runs only once every platform build succeeded,
+  # so the manifest is complete.
+  fix_updater_manifest:
+    name: Rewrite updater manifest URLs
+    needs: build-tauri
+    if: needs.build-tauri.result == 'success' && github.event.inputs.releaseType != 'build-only'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Rewrite latest.json to public download URLs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Same tag as build-tauri: push uses the tag ref; dispatch uses the app version.
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="v$(node -p "require('./package.json').version")"
+          fi
+
+          # gh resolves drafts by tag and downloads through the authenticated API,
+          # so this also works for a draft this run just created.
+          MAP=$(gh release view "$TAG" --json assets --jq '.assets | map({(.apiUrl): .name}) | add')
+          # Unsigned releases (no TAURI_PRIVATE_KEY, supported per .github/RELEASE.md)
+          # upload no latest.json, so there is nothing to rewrite.
+          if ! jq -e 'any(.[]; . == "latest.json")' <<< "$MAP" > /dev/null; then
+            echo "::notice::No latest.json on $TAG (unsigned release) - nothing to rewrite."
+            exit 0
+          fi
+          gh release download "$TAG" -p latest.json
+
+          # Fails the job if any manifest URL is not a release asset, so a
+          # manifest the updater can't download never looks published.
+          mkdir out
+          jq --arg base "https://github.com/$REPO/releases/download/$TAG/" --argjson map "$MAP" \
+            '.platforms[].url |= $base + ($map[.] // error("no release asset for \(.)"))' \
+            latest.json > out/latest.json
+          gh release upload "$TAG" out/latest.json --clobber
+
   # Web server image behind web/README.md's compose file. Skipped for draft and
   # build-only runs: those are dispatched from a branch, so ref_name is not a
   # release tag and `latest` must not move before the release is published.
