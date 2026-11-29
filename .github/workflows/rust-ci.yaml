@@ -74,3 +74,28 @@ jobs:
       - run: cargo build --workspace --all-targets
       - run: cargo clippy --workspace --all-targets
       - run: cargo test --workspace --all-targets
+
+  check_windows_service:
+    runs-on: windows-latest
+    env:
+      CARGO_INCREMENTAL: 0
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          target: x86_64-pc-windows-msvc
+          cache-on-failure: false
+
+      # Compiler target the Windows release actually compiles: the publish matrix
+      # sets x86_64-pc-windows-gnu for win-amd64, but the tauri-action has no
+      # 'target' input - its only way to reach 'tauri build' is a --target in
+      # the 'args' string, and the Windows args omit it. The setup step also
+      # installs no extra target for Windows (only macOS installs explicit
+      # targets), so tauri build uses the windows-latest host default:
+      # x86_64-pc-windows-msvc. Checking that catches Unix-only dependencies
+      # (such as rustix) without a platform guard.
+      - name: Check service on Windows
+        run: cargo check --locked -p service --target x86_64-pc-windows-msvc
