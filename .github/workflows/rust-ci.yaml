@@ -89,7 +89,13 @@ jobs:
           target: x86_64-pc-windows-msvc
           cache-on-failure: false
 
-      # Match the compiler target from the v5.1.3 release logs. This catches
-      # Unix-only dependencies (such as rustix) used without a platform guard.
+      # Compiler target the Windows release actually compiles: the publish matrix
+      # sets x86_64-pc-windows-gnu for win-amd64, but the tauri-action has no
+      # 'target' input - its only way to reach 'tauri build' is a --target in
+      # the 'args' string, and the Windows args omit it. The setup step also
+      # installs no extra target for Windows (only macOS installs explicit
+      # targets), so tauri build uses the windows-latest host default:
+      # x86_64-pc-windows-msvc. Checking that catches Unix-only dependencies
+      # (such as rustix) without a platform guard.
       - name: Check service on Windows
         run: cargo check --locked -p service --target x86_64-pc-windows-msvc
