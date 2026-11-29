@@ -171,8 +171,14 @@ jobs:
 
           # gh resolves drafts by tag and downloads through the authenticated API,
           # so this also works for a draft this run just created.
-          gh release download "$TAG" -p latest.json
           MAP=$(gh release view "$TAG" --json assets --jq '.assets | map({(.apiUrl): .name}) | add')
+          # Unsigned releases (no TAURI_PRIVATE_KEY, supported per .github/RELEASE.md)
+          # upload no latest.json, so there is nothing to rewrite.
+          if ! jq -e 'any(.[]; . == "latest.json")' <<< "$MAP" > /dev/null; then
+            echo "::notice::No latest.json on $TAG (unsigned release) - nothing to rewrite."
+            exit 0
+          fi
+          gh release download "$TAG" -p latest.json
 
           # Fails the job if any manifest URL is not a release asset, so a
           # manifest the updater can't download never looks published.
