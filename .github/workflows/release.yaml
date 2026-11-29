@@ -178,8 +178,11 @@ jobs:
           fi
           REPO="${{ github.repository }}"
 
-          # Nothing to rewrite if the release still does not exist.
-          if ! RELEASE_ID=$(gh api "repos/$REPO/releases/tags/$TAG" --jq '.id' 2>/dev/null); then
+          # Find the release by tag. The get-release-by-tag endpoint only
+          # returns published releases, so scan the list endpoint instead -
+          # it also sees drafts, which this run may have just created.
+          RELEASE_ID=$(gh api "repos/$REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)
+          if [ -z "$RELEASE_ID" ]; then
             echo "::notice::No release for $TAG - nothing to rewrite."
             exit 0
           fi
@@ -191,7 +194,16 @@ jobs:
             exit 1
           fi
 
-          curl -fsSL "https://github.com/$REPO/releases/download/$TAG/latest.json" -o "$WORK/latest.json"
+          # Unsigned releases upload no manifest at all - not an error.
+          LATEST_ID=$(jq -r 'to_entries[] | select(.value == "latest.json") | .key' <<< "$ASSET_MAP" | head -n 1)
+          if [ -z "$LATEST_ID" ]; then
+            echo "::notice::No latest.json asset for $TAG (unsigned release?) - nothing to rewrite."
+            exit 0
+          fi
+
+          # Draft releases 404 on the public download URL; authenticated reads
+          # work for drafts and published releases alike.
+          gh api "repos/$REPO/releases/assets/$LATEST_ID" -H "Accept: application/octet-stream" > "$WORK/latest.json"
 
           jq --arg repo "$REPO" --arg tag "$TAG" --argjson map "$ASSET_MAP" '
             .platforms |= with_entries(
