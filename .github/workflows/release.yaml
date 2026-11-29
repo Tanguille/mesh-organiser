@@ -140,6 +140,84 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
 
+  # The tauri-action writes latest.json with GitHub API asset URLs
+  # (api.github.com/.../releases/assets/<id>). Those require a token, so the
+  # in-app updater downloads 403. This step rewrites the manifest to public
+  # download URLs (releases/download/<tag>/<asset>) and re-uploads it. It runs
+  # only after every platform build succeeded, so the file is complete the
+  # whole time. Skipped silently when there is no release (build-only dispatch).
+  fix_updater_manifest:
+    name: Rewrite updater manifest URLs
+    needs: build-tauri
+    if: needs.build-tauri.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Rewrite latest.json to public download URLs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          WORK="$(mktemp -d)"
+
+          # Same tag rules as build-tauri: push uses the tag ref; dispatch
+          # publishes/drafts the app version from package.json.
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            # build-only creates no release; skip entirely rather than
+            # rewriting a release published by an earlier run.
+            if [ "${{ github.event.inputs.releaseType }}" = "build-only" ]; then
+              echo "::notice::build-only dispatch - no release to rewrite."
+              exit 0
+            fi
+            TAG="v$(node -p "require('./package.json').version")"
+          fi
+          REPO="${{ github.repository }}"
+
+          # Nothing to rewrite if the release still does not exist.
+          if ! RELEASE_ID=$(gh api "repos/$REPO/releases/tags/$TAG" --jq '.id' 2>/dev/null); then
+            echo "::notice::No release for $TAG - nothing to rewrite."
+            exit 0
+          fi
+
+          # Map each asset id to its file name; the manifest only carries URLs.
+          ASSET_MAP=$(gh api "repos/$REPO/releases/$RELEASE_ID/assets?per_page=100" --jq 'map({(.id|tostring): .name}) | add')
+          if [ -z "$ASSET_MAP" ] || [ "$ASSET_MAP" = "{}" ]; then
+            echo "::error::No release assets found for $TAG - refusing to rewrite a manifest blindly."
+            exit 1
+          fi
+
+          curl -fsSL "https://github.com/$REPO/releases/download/$TAG/latest.json" -o "$WORK/latest.json"
+
+          jq --arg repo "$REPO" --arg tag "$TAG" --argjson map "$ASSET_MAP" '
+            .platforms |= with_entries(
+              .value.url = (
+                (.value.url | split("/") | last) as $id
+                | if $map[$id] then
+                    "https://github.com/" + $repo + "/releases/download/" + $tag + "/" + $map[$id]
+                  else
+                    .value.url
+                  end
+              )
+            )
+          ' "$WORK/latest.json" > "$WORK/latest.rewritten.json"
+
+          # Fail loudly if anything still points at the API - the manifest would
+          # still 403 the updater and this job would look green while shipping
+          # a broken release.
+          REMAINING=$(jq '[.platforms[].url | select(test("api\\.github\\.com"))] | length' "$WORK/latest.rewritten.json")
+          if [ "$REMAINING" -gt 0 ]; then
+            echo "::error::$REMAINING platform URL(s) still point at the GitHub API - check the manifest format."
+            exit 1
+          fi
+
+          mv "$WORK/latest.rewritten.json" "$WORK/latest.json"
+          gh release upload "$TAG" "$WORK/latest.json" --clobber
+
   # Web server image behind web/README.md's compose file. Skipped for draft and
   # build-only runs: those are dispatched from a branch, so ref_name is not a
   # release tag and `latest` must not move before the release is published.
