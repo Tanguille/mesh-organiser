@@ -37,7 +37,6 @@ Note: To open 'Open in ...' links from these websites, you need to enable them i
 
 - Redirect 'Open in Bambu Studio' to app (see settings)
   - The link field is filled with the model's MakerWorld page
-  - The page's tags become labels: a label whose name or keyword matches a tag is reused, otherwise a new label is created
 - Ability to extract both model and thumbnail image (see settings)
 
 ## Structure breakdown

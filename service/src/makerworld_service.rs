@@ -1,11 +1,8 @@
-//! `MakerWorld`'s public design API: the model page behind a downloaded 3MF, and the tags of a
-//! model page.
-// ponytail: makerworld.com only; models from makerworld.com.cn keep the generic site link and get
-// no tags.
+//! `MakerWorld`'s public design API: the model page behind a downloaded 3MF.
+// ponytail: makerworld.com only; models from makerworld.com.cn keep the generic site link.
 
-use std::{path::Path, sync::LazyLock, time::Duration};
+use std::{path::Path, time::Duration};
 
-use regex::Regex;
 use serde::{Deserialize, de::DeserializeOwned};
 
 use db::{
@@ -19,16 +16,9 @@ pub const API_BASE: &str = "https://makerworld.com";
 /// The link a `MakerWorld` import gets when its model page can't be found.
 pub const GENERIC_PAGE: &str = "https://makerworld.com/";
 
-/// The design id in a model page URL such as `https://makerworld.com/en/models/2959821-slug`.
-static DESIGN_ID: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^https://(?:www\.)?makerworld\.com(?:/[a-z]{2}(?:-[a-z]{2})?)?/models/(\d+)")
-        .expect("valid regex literal")
-});
-
 /// GETs `url` as JSON. `None` on any failure: every caller falls back to doing nothing.
 async fn get_json<T: DeserializeOwned>(url: &str) -> Option<T> {
-    // Imports wait on these calls while holding the import lock, so a hung request must not
-    // block them forever.
+    // A hung request must not stall a download or the startup backfill forever.
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(10))
         .build()
@@ -71,28 +61,6 @@ pub async fn page_from_3mf(path: &Path, api_base: &str) -> Option<String> {
         "https://makerworld.com/models/{}#profileId-{profile_id}",
         profile.design_id
     ))
-}
-
-/// The tags of the model page `page_url`. Empty when it is not a `MakerWorld` model page or the
-/// lookup fails.
-pub async fn tags(page_url: &str, api_base: &str) -> Vec<String> {
-    #[derive(Deserialize)]
-    struct Design {
-        tags: Vec<String>,
-    }
-
-    let Some(design_id) = DESIGN_ID
-        .captures(page_url)
-        .map(|captures| captures[1].to_string())
-    else {
-        return Vec::new();
-    };
-
-    get_json::<Design>(&format!(
-        "{api_base}/api/v1/design-service/design/{design_id}"
-    ))
-    .await
-    .map_or_else(Vec::new, |design| design.tags)
 }
 
 /// Gives the user's 3MF models that only got the generic `MakerWorld` link their model page, read
@@ -144,7 +112,7 @@ async fn backfill_links_from(app_state: &AppState, user: &User, api_base: &str) 
 
 #[cfg(test)]
 mod tests {
-    use super::{backfill_links_from, page_from_3mf, tags};
+    use super::{backfill_links_from, page_from_3mf};
 
     /// Writes a minimal 3MF holding only `3D/3dmodel.model` with the given metadata elements.
     fn write_3mf(dir: &std::path::Path, metadata: &str) -> std::path::PathBuf {
@@ -282,26 +250,6 @@ mod tests {
         assert_eq!(page, None);
     }
 
-    /// A design API response trimmed to a few of its real fields.
-    const DESIGN_BODY: &str = r#"{"id":2959821,"title":"Centauri Carbon PTFE removal tool","tags":["centauri carbon","centauri","ptfe removal","ELEGOO"],"categories":[{"id":1,"name":"3D Printer"}]}"#;
-
-    /// Mounts the design endpoint for `design_id`, expecting exactly `calls` requests.
-    async fn mount_design(
-        server: &wiremock::MockServer,
-        design_id: &str,
-        response: wiremock::ResponseTemplate,
-        calls: u64,
-    ) {
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .and(wiremock::matchers::path(format!(
-                "/api/v1/design-service/design/{design_id}"
-            )))
-            .respond_with(response)
-            .expect(calls)
-            .mount(server)
-            .await;
-    }
-
     /// Fails the test on any request the server receives.
     async fn forbid_requests(server: &wiremock::MockServer) {
         wiremock::Mock::given(wiremock::matchers::any())
@@ -309,83 +257,6 @@ mod tests {
             .expect(0)
             .mount(server)
             .await;
-    }
-
-    #[tokio::test]
-    async fn tags_reads_design_tags_for_every_model_page_url_form() {
-        let page_urls = [
-            "https://makerworld.com/en/models/2959821-centauri-carbon-ptfe-removal#profileId-1",
-            "https://makerworld.com/models/2959821",
-            "https://www.makerworld.com/en/models/2959821",
-            "https://makerworld.com/zh-cn/models/2959821-slug",
-        ];
-        let server = wiremock::MockServer::start().await;
-        mount_design(
-            &server,
-            "2959821",
-            wiremock::ResponseTemplate::new(200).set_body_string(DESIGN_BODY),
-            page_urls.len() as u64,
-        )
-        .await;
-
-        for page_url in page_urls {
-            let tags = tags(page_url, &server.uri()).await;
-
-            assert_eq!(
-                tags,
-                ["centauri carbon", "centauri", "ptfe removal", "ELEGOO"],
-                "{page_url}"
-            );
-        }
-    }
-
-    #[tokio::test]
-    async fn tags_skips_urls_that_are_not_makerworld_model_pages() {
-        let server = wiremock::MockServer::start().await;
-        forbid_requests(&server).await;
-
-        for page_url in [
-            "https://makerworld.com/",
-            "https://makerworld.com",
-            "https://makerworld.com.cn/models/1",
-            "https://www.printables.com/model/2959821-benchy",
-        ] {
-            let tags = tags(page_url, &server.uri()).await;
-
-            assert_eq!(tags, Vec::<String>::new(), "{page_url}");
-        }
-    }
-
-    #[tokio::test]
-    async fn tags_returns_empty_on_server_error() {
-        let server = wiremock::MockServer::start().await;
-        mount_design(
-            &server,
-            "2959821",
-            wiremock::ResponseTemplate::new(500).set_body_string(DESIGN_BODY),
-            1,
-        )
-        .await;
-
-        let tags = tags("https://makerworld.com/models/2959821", &server.uri()).await;
-
-        assert_eq!(tags, Vec::<String>::new());
-    }
-
-    #[tokio::test]
-    async fn tags_returns_empty_on_invalid_json() {
-        let server = wiremock::MockServer::start().await;
-        mount_design(
-            &server,
-            "2959821",
-            wiremock::ResponseTemplate::new(200).set_body_string("<html>not json</html>"),
-            1,
-        )
-        .await;
-
-        let tags = tags("https://makerworld.com/models/2959821", &server.uri()).await;
-
-        assert_eq!(tags, Vec::<String>::new());
     }
 
     /// Adds a 3MF model of the default user whose blob points at `path`, with link `link`.
