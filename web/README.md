@@ -21,6 +21,7 @@ services:
       - APP_CONFIG_PATH=/cfg/config.json
       #- LOCAL_ACCOUNT_PASSWORD=${LOCAL_ACCOUNT_PASSWORD}
       #- SERVER_PORT=3000
+      #- ALLOW_INSECURE_COOKIES=true
     volumes:
       - ${DATA}:/cfg
     ports:
@@ -58,6 +59,7 @@ Create a new user in the settings using the local account. Optionally edit this 
 | APP_CONFIG_PATH        | Path to the server configuration             | -          | Yes      |
 | LOCAL_ACCOUNT_PASSWORD | Password for the `local@noemail.com` account | Random key | No       |
 | SERVER_PORT            | Port to host Mesh Organiser Web on           | 3000       | No       |
+| ALLOW_INSECURE_COOKIES | Allow cookies without Secure over plain HTTP | false      | No       |
 
 ### Configuration
 
