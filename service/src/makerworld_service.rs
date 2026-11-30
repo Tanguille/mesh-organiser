@@ -1,7 +1,7 @@
 //! `MakerWorld`'s public design API: the model page behind a downloaded 3MF.
 // ponytail: makerworld.com only; models from makerworld.com.cn keep the generic site link.
 
-use std::{path::Path, time::Duration};
+use std::{path::Path, sync::LazyLock, time::Duration};
 
 use serde::{Deserialize, de::DeserializeOwned};
 
@@ -16,15 +16,20 @@ pub const API_BASE: &str = "https://makerworld.com";
 /// The link a `MakerWorld` import gets when its model page can't be found.
 pub const GENERIC_PAGE: &str = "https://makerworld.com/";
 
-/// GETs `url` as JSON. `None` on any failure: every caller falls back to doing nothing.
-async fn get_json<T: DeserializeOwned>(url: &str) -> Option<T> {
-    // A hung request must not stall a download or the startup backfill forever.
-    let client = reqwest::Client::builder()
+/// One client for every lookup, so the startup backfill reuses its connections. `None` when the
+/// client can't be built, which every caller treats like a failed lookup.
+static CLIENT: LazyLock<Option<reqwest::Client>> = LazyLock::new(|| {
+    reqwest::Client::builder()
+        // A hung request must not stall a download or the startup backfill forever.
         .timeout(Duration::from_secs(10))
         .build()
-        .ok()?;
+        .ok()
+});
 
-    client
+/// GETs `url` as JSON. `None` on any failure: every caller falls back to doing nothing.
+async fn get_json<T: DeserializeOwned>(url: &str) -> Option<T> {
+    CLIENT
+        .as_ref()?
         .get(url)
         .send()
         .await
