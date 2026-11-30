@@ -208,7 +208,16 @@ pub async fn read_model_metadata(
 ) -> Result<IndexMap<String, String>, ServiceError> {
     ensure_3mf(model)?;
 
-    let path = export_service::get_model_path_for_blob(&model.blob, app_state);
+    read_3mf_metadata(export_service::get_model_path_for_blob(
+        &model.blob,
+        app_state,
+    ))
+    .await
+}
+
+/// Reads the non-empty `<metadata name="…">` entries of the 3MF file at `path`, in file order.
+/// Values are returned as stored, still XML-escaped.
+pub async fn read_3mf_metadata(path: PathBuf) -> Result<IndexMap<String, String>, ServiceError> {
     let head =
         read_zip_entry_by_suffix(path, "3D/3dmodel.model", Some(MODEL_METADATA_READ_LIMIT)).await?;
 
