@@ -263,10 +263,16 @@ pub async fn add_model(
     let temp_dir = export_service::get_temp_dir("import");
 
     let mut link = None;
+    // One `source_tag` field per tag of the source page, read by the desktop app.
+    let mut source_tags = vec![];
 
     while let Some(mut field) = multipart.next_field().await? {
         if field.name() == Some("source_url") {
             link = Some(field.text().await?);
+            continue;
+        }
+        if field.name() == Some("source_tag") {
+            source_tags.push(field.text().await?);
             continue;
         }
 
@@ -317,6 +323,7 @@ pub async fn add_model(
     for path in paths {
         println!("Importing file: {}", path.to_string_lossy());
         import_state = new_import_state(link.clone());
+        import_state.source_tags.clone_from(&source_tags);
         import_state =
             import_service::import_path(&path.to_string_lossy(), &app_state, import_state).await?;
 
@@ -376,5 +383,81 @@ mod tests {
 
         // "No files uploaded", answered only once the whole body has been read.
         assert_eq!(response.status(), axum::http::StatusCode::BAD_REQUEST);
+    }
+
+    /// Logs in as alice and uploads one STL with a `source_tag` field per entry of `tags`,
+    /// returning the names of the labels on the imported model, sorted.
+    async fn labels_after_upload_with_tags(tags: &[&str]) -> Vec<String> {
+        let (_dir, app_state) = crate::test_support::app_state().await;
+        let db = app_state.db.clone();
+        let password = crate::test_support::add_login_user(&app_state).await;
+        let app = crate::test_support::with_session(
+            crate::controller::auth_controller::login_router().merge(super::router()),
+            app_state,
+        )
+        .await;
+        let login =
+            tower::ServiceExt::oneshot(app.clone(), crate::test_support::login_request(&password))
+                .await
+                .unwrap();
+        let cookie = login.headers()[axum::http::header::SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap()
+            .to_string();
+        let mut body: String = tags
+            .iter()
+            .flat_map(|tag| {
+                [
+                    "--boundary\r\nContent-Disposition: form-data; name=\"source_tag\"\r\n\r\n",
+                    tag,
+                    "\r\n",
+                ]
+            })
+            .collect();
+        body.push_str(
+            "--boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"benchy.stl\"\r\nContent-Type: application/octet-stream\r\n\r\nsolid benchy\nendsolid benchy\n\r\n--boundary--\r\n",
+        );
+        let upload = axum::http::Request::post("/api/v1/models")
+            .header(
+                axum::http::header::CONTENT_TYPE,
+                "multipart/form-data; boundary=boundary",
+            )
+            .header(axum::http::header::COOKIE, cookie)
+            .body(axum::body::Body::from(body))
+            .unwrap();
+
+        let response = tower::ServiceExt::oneshot(app, upload).await.unwrap();
+
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let model_ids: Vec<i64> = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(model_ids.len(), 1);
+
+        sqlx::query_scalar(
+            "SELECT label_name FROM labels JOIN models_labels USING (label_id) WHERE model_id = ? ORDER BY label_name",
+        )
+        .bind(model_ids[0])
+        .fetch_all(&*db)
+        .await
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn add_model_labels_the_upload_with_its_source_tags() {
+        let labels = labels_after_upload_with_tags(&["Benchy", "boat"]).await;
+
+        assert_eq!(labels, ["Benchy", "boat"]);
+    }
+
+    #[tokio::test]
+    async fn add_model_without_source_tags_adds_no_labels() {
+        let labels = labels_after_upload_with_tags(&[]).await;
+
+        assert_eq!(labels, Vec::<String>::new());
     }
 }

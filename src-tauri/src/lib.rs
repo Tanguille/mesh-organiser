@@ -30,7 +30,12 @@ mod tauri_import_state;
 struct DeepLinkEmit {
     download_url: String,
     source_url: Option<String>,
+    /// Tags read from the page the link was clicked on; empty when it has none we can read.
+    source_tags: Vec<String>,
 }
+
+/// Returns the tag texts of a Printables model page; each tag links to a `tag:` search.
+const PRINTABLES_TAGS_SCRIPT: &str = r#"Array.from(document.querySelectorAll('a[href^="/search/models?q=tag:"]'), (link) => link.textContent.trim()).filter(Boolean)"#;
 
 #[tauri::command]
 async fn get_configuration(
@@ -292,13 +297,33 @@ async fn new_window_with_url(url: &str, app_handle: AppHandle) -> Result<(), App
             if let Some(window) = window
                 && let Ok(source_url) = window.url()
             {
-                let _ = cloned_handle.emit(
-                    "deep-link",
-                    DeepLinkEmit {
-                        download_url: deep_link,
-                        source_url: Some(source_url.to_string()),
-                    },
-                );
+                let handle = cloned_handle.clone();
+                let source_url = source_url.to_string();
+                let is_printables_model = source_url.contains("printables.com/model/");
+                let emit = move |source_tags: Vec<String>| {
+                    let _ = handle.emit(
+                        "deep-link",
+                        DeepLinkEmit {
+                            download_url: deep_link.clone(),
+                            source_url: Some(source_url.clone()),
+                            source_tags,
+                        },
+                    );
+                };
+
+                // The page still shows the model here, as this navigation is cancelled below.
+                // The server can't read Printables pages itself (bot protection), so the tags
+                // are taken from the page the user has open.
+                let emit_with_tags = emit.clone();
+                if !is_printables_model
+                    || window
+                        .eval_with_callback(PRINTABLES_TAGS_SCRIPT, move |json| {
+                            emit_with_tags(serde_json::from_str(&json).unwrap_or_default());
+                        })
+                        .is_err()
+                {
+                    emit(Vec::new());
+                }
             }
 
             return false;
@@ -433,6 +458,7 @@ fn emit_link(app: &AppHandle, link: &str) {
             DeepLinkEmit {
                 download_url: deep_link,
                 source_url: None,
+                source_tags: Vec::new(),
             },
         )
         .unwrap();

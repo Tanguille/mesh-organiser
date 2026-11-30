@@ -334,6 +334,7 @@ describe("remote imports", () => {
           recursive: false,
           deleteImported: true,
           originUrl: "https://printables/model/1",
+          sourceTags: null,
           openInSlicer: true,
           importAsPath: false,
         },
@@ -382,6 +383,34 @@ describe("remote imports", () => {
     expect(addModelCalls()[0][1].originUrl).toBeNull();
   });
 
+  it.each([
+    [
+      ["boat", "benchy"],
+      ["boat", "benchy"],
+    ],
+    [[], []],
+  ])(
+    "deep-link with source_tags %j imports with sourceTags %j",
+    async (sourceTags, expected) => {
+      const api = await initApi();
+      const startImport = vi.spyOn(api, "startImportProcess");
+
+      await emit("deep-link", {
+        download_url: "https://host/benchy.stl",
+        source_url: "https://www.printables.com/model/1-benchy",
+        source_tags: sourceTags,
+      });
+      await vi.waitFor(() =>
+        expect(importState.status).toBe(ImportStatus.Finished),
+      );
+
+      expect(startImport.mock.calls[0][1].source_tags).toEqual(expected);
+      expect(addModelCalls().map(([, args]) => args.sourceTags)).toEqual([
+        expected,
+      ]);
+    },
+  );
+
   it("built-in browser download resolves the pending toast and imports with the download url as source", async () => {
     const api = await initApi();
     const startImport = vi.spyOn(api, "startImportProcess");
@@ -424,6 +453,7 @@ describe("remote imports", () => {
           recursive: false,
           deleteImported: true,
           originUrl: "https://host/files/cube.3mf?x=1",
+          sourceTags: null,
           openInSlicer: false,
           importAsPath: false,
         },
@@ -477,6 +507,7 @@ describe("remote imports", () => {
         recursive: false,
         deleteImported: false,
         originUrl: null,
+        sourceTags: null,
         openInSlicer: true,
         importAsPath: false,
       })),

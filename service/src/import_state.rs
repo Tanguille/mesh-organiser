@@ -41,6 +41,10 @@ pub struct ImportState {
     pub delete_after_import: bool,
     pub import_as_path: bool,
     pub user: User,
+    /// Tags of the source page read by the caller, e.g. from the page open in the built-in
+    /// browser. Empty when the caller had none; the import then looks them up itself.
+    #[serde(skip)]
+    pub source_tags: Vec<String>,
 
     #[serde(skip)]
     pub emitter: Box<dyn ImportStateEmitter + Send + Sync>,
@@ -113,6 +117,7 @@ impl ImportState {
             emitter,
             user,
             import_as_path,
+            source_tags: Vec::new(),
         }
     }
 
