@@ -25,16 +25,21 @@ static DESIGN_ID: LazyLock<Regex> = LazyLock::new(|| {
         .expect("valid regex literal")
 });
 
-/// GETs `url` as JSON. `None` on any failure: every caller falls back to doing nothing.
-async fn get_json<T: DeserializeOwned>(url: &str) -> Option<T> {
-    // Imports wait on these calls while holding the import lock, so a hung request must not
-    // block them forever.
-    let client = reqwest::Client::builder()
+/// One client for every lookup, so the startup backfill reuses its connections. `None` when the
+/// client can't be built, which every caller treats like a failed lookup.
+static CLIENT: LazyLock<Option<reqwest::Client>> = LazyLock::new(|| {
+    reqwest::Client::builder()
+        // A hung request must not stall a download, the startup backfill or an import (which
+        // waits on the tag lookup while holding the import lock) forever.
         .timeout(Duration::from_secs(10))
         .build()
-        .ok()?;
+        .ok()
+});
 
-    client
+/// GETs `url` as JSON. `None` on any failure: every caller falls back to doing nothing.
+async fn get_json<T: DeserializeOwned>(url: &str) -> Option<T> {
+    CLIENT
+        .as_ref()?
         .get(url)
         .send()
         .await
