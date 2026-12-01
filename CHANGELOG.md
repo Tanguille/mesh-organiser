@@ -1,5 +1,28 @@
 # Changelog
 
+## [5.2.0](https://github.com/Tanguille/mesh-organiser/compare/v5.1.4...v5.2.0) (2026-12-01)
+
+
+### Features
+
+* **import:** label MakerWorld imports with the model page's tags ([#725](https://github.com/Tanguille/mesh-organiser/issues/725)) ([2449a78](https://github.com/Tanguille/mesh-organiser/commit/2449a78f919eed55bc727c85ca3e952aabee1192))
+* **import:** label Printables imports with the page's tags ([#726](https://github.com/Tanguille/mesh-organiser/issues/726)) ([3b632d9](https://github.com/Tanguille/mesh-organiser/commit/3b632d90d872cfd50ba75354da84dfc395530047))
+
+
+### Bug Fixes
+
+* **import:** link MakerWorld and Printables imports to their model page ([#724](https://github.com/Tanguille/mesh-organiser/issues/724)) ([d2c8bce](https://github.com/Tanguille/mesh-organiser/commit/d2c8bce80ec4fc843beace6439e6b023dbdc2ed5))
+* rewrite updater manifest URLs to public downloads ([#716](https://github.com/Tanguille/mesh-organiser/issues/716)) ([c350e25](https://github.com/Tanguille/mesh-organiser/commit/c350e25d6315f8b4b1c2e78cd020be3ade646a9a))
+* **web:** call fetch unbound so web API requests stop throwing ([#728](https://github.com/Tanguille/mesh-organiser/issues/728)) ([819a658](https://github.com/Tanguille/mesh-organiser/commit/819a658ebb89067cebed754986334e5bab3e887d))
+
+
+### Dependencies
+
+* **npm:** Update dependency @lucide/svelte (1.83.0 ➔ 1.84.0) ([#720](https://github.com/Tanguille/mesh-organiser/issues/720)) ([1178c3f](https://github.com/Tanguille/mesh-organiser/commit/1178c3f46237096c1ea04bf5651dbae749cd0b0c))
+* **npm:** Update dependency oxlint (1.95.0 ➔ 1.96.0) ([#732](https://github.com/Tanguille/mesh-organiser/issues/732)) ([0ca9b6a](https://github.com/Tanguille/mesh-organiser/commit/0ca9b6aa80913c065ab56435c35253928ebbf5fc))
+* **npm:** Update pnpm (12.23.0 ➔ 12.25.1) ([#730](https://github.com/Tanguille/mesh-organiser/issues/730)) ([8aae576](https://github.com/Tanguille/mesh-organiser/commit/8aae57696d56c7ea0cdab62f7a69c58853fa5365))
+* **tauri:** Update dependency @tauri-apps/api (2.12.5 ➔ 2.13.0) ([#717](https://github.com/Tanguille/mesh-organiser/issues/717)) ([c6ec690](https://github.com/Tanguille/mesh-organiser/commit/c6ec6905a655b40cf915dbf668eb8ade4337cf51))
+
 ## [5.1.4](https://github.com/Tanguille/mesh-organiser/compare/v5.1.3...v5.1.4) (2026-11-29)
 
 
