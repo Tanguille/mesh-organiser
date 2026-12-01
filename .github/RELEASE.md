@@ -23,7 +23,7 @@ Config: `release-please-config.json` + `.release-please-manifest.json`.
 
 The app version is **`package.json`** `version` and **must match** `Cargo.toml` `[workspace.package]` `version`. **`src-tauri/tauri.conf.json`** must keep `"version": "../package.json"` so Tauri uses that same value (the publish workflow replaces `__VERSION__` with it, e.g. tag `v1.0.0`).
 
-`node scripts/check-package-cargo-version.mjs` runs before every publish matrix build and fails if `package.json`, the Cargo workspace, or the Tauri `version` pointer are inconsistent.
+`node scripts/check-package-cargo-version.mjs` runs on Svelte CI and before every publish matrix build. It fails if `package.json`, the Cargo workspace, or the Tauri `version` pointer are inconsistent, or if the resolved `tauri` crate and `@tauri-apps/api` differ in major.minor (which `tauri build` rejects).
 
 ## Updater signing (optional, recommended for public releases)
 

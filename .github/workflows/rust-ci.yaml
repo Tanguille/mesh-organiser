@@ -58,8 +58,15 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev
       - run: cargo fmt --all -- --check
+      # bnjbvr/cargo-machete's action downloads its binary with `curl -L` and no
+      # --fail/--retry, so one GitHub error page became the "tarball" and broke CI.
+      # install-action retries and checks the release checksum.
+      - name: Install cargo-machete
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-machete
       - name: Detect unused dependencies
-        uses: bnjbvr/cargo-machete@431e75731b681a69a4cfdeb1315b505778bb5c70 # v0.10.1
+        run: cargo machete
 
       # shortcut: prefetch sources until cadrum's downloader accepts GitHub's larger headers.
       - name: Fetch OCCT sources
