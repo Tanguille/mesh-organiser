@@ -36,6 +36,7 @@ import { ISlicerApi } from "../shared/slicer_api";
 interface DeepLinkEmit {
   download_url: string;
   source_url: string | null;
+  source_tags: string[];
 }
 
 interface DownloadFinishedEvent {
@@ -83,6 +84,7 @@ async function importModel(
   delete_imported: boolean,
   import_as_path: boolean,
   origin_url: string | null,
+  source_tags: string[] | null,
   open_in_slicer: boolean,
 ): Promise<ImportState> {
   return await invoke("add_model", {
@@ -90,6 +92,7 @@ async function importModel(
     recursive: recursive,
     deleteImported: delete_imported,
     originUrl: origin_url,
+    sourceTags: source_tags,
     openInSlicer: open_in_slicer,
     importAsPath: import_as_path,
   });
@@ -142,6 +145,7 @@ export class TauriImportApi implements ITauriImportApi {
           delete_after_import,
           import_as_path,
           source_url ?? null,
+          settings.source_tags ?? null,
           direct_open_in_slicer,
         );
 
@@ -321,9 +325,11 @@ export class TauriImportApi implements ITauriImportApi {
     paths: string[],
     deleteAfterImport: boolean,
     sourceUrl?: string,
+    sourceTags?: string[],
   ): Promise<ImportState> {
     const importPromise = this.startImportProcess(paths, {
       source_url: sourceUrl,
+      source_tags: sourceTags,
       direct_open_in_slicer: configuration.open_slicer_on_remote_model_import,
       delete_after_import: deleteAfterImport,
       recursive: false,
@@ -352,6 +358,7 @@ export class TauriImportApi implements ITauriImportApi {
       [download.path],
       true,
       event.source_url ?? download.source_uri ?? undefined,
+      event.source_tags,
     );
   }
 

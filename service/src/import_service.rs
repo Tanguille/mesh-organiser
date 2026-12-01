@@ -225,9 +225,10 @@ pub async fn add_labels_by_keywords(
     }
 }
 
-/// Labels the imported models with the tags of their source page (`MakerWorld` only for now).
+/// Labels the imported models with the tags of their source page.
 ///
-/// A tag reuses the label whose name, or else keyword, matches it ignoring case, and creates a
+/// The tags are the ones the caller read (`ImportState::source_tags`, e.g. Printables in the
+/// built-in browser), or else the `MakerWorld` page's, looked up here. A tag reuses the label whose name, or else keyword, matches it ignoring case, and creates a
 /// label otherwise. Best effort: a failed lookup or write leaves the models as they are.
 pub async fn add_labels_from_source_tags(
     new_models: &[ImportedModelsSet],
@@ -249,10 +250,13 @@ async fn add_labels_from_tags(
     import_state: &ImportState,
     api_base: &str,
 ) {
-    let Some(origin_url) = &import_state.origin_url else {
+    let tags = if !import_state.source_tags.is_empty() {
+        import_state.source_tags.clone()
+    } else if let Some(origin_url) = &import_state.origin_url {
+        makerworld_service::tags(origin_url, api_base).await
+    } else {
         return;
     };
-    let tags = makerworld_service::tags(origin_url, api_base).await;
     if tags.is_empty() {
         return;
     }
@@ -1015,6 +1019,46 @@ mod tests {
 
         assert_eq!(label_names(&app_state).await, Vec::<String>::new());
         assert_eq!(label_links(&app_state).await, Vec::<(i64, i64)>::new());
+    }
+
+    #[tokio::test]
+    async fn add_labels_from_tags_uses_source_tags_without_an_origin_url() {
+        let (_dir, app_state) = crate::export_service::tests::app_state_with_temp_model_dir().await;
+        let model_id = add_stl_model(&app_state, "tool").await;
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::any())
+            .respond_with(wiremock::ResponseTemplate::new(200))
+            .expect(0)
+            .mount(&server)
+            .await;
+        let (new_models, mut import_state) = tagged_import(None, &[model_id]);
+        import_state.source_tags = vec!["Benchy".to_string(), "boat".to_string()];
+
+        add_labels_from_tags(&new_models, &app_state, &import_state, &server.uri()).await;
+
+        assert_eq!(label_names(&app_state).await, ["Benchy", "boat"]);
+        assert_eq!(
+            label_links(&app_state)
+                .await
+                .into_iter()
+                .map(|(_, linked_model)| linked_model)
+                .collect::<Vec<_>>(),
+            [model_id, model_id]
+        );
+    }
+
+    #[tokio::test]
+    async fn add_labels_from_tags_prefers_source_tags_over_the_makerworld_lookup() {
+        let (_dir, app_state) = crate::export_service::tests::app_state_with_temp_model_dir().await;
+        let model_id = add_stl_model(&app_state, "tool").await;
+        let server = wiremock::MockServer::start().await;
+        mount_design_tags(&server, &["centauri"], 0).await;
+        let (new_models, mut import_state) = tagged_import(Some(PAGE_URL), &[model_id]);
+        import_state.source_tags = vec!["Benchy".to_string(), "boat".to_string()];
+
+        add_labels_from_tags(&new_models, &app_state, &import_state, &server.uri()).await;
+
+        assert_eq!(label_names(&app_state).await, ["Benchy", "boat"]);
     }
 
     #[tokio::test]

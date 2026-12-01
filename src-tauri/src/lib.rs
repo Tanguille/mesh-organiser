@@ -2,7 +2,11 @@ use std::{
     fs,
     io::prelude::*,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
 };
 
 use serde::Serialize;
@@ -30,6 +34,32 @@ mod tauri_import_state;
 struct DeepLinkEmit {
     download_url: String,
     source_url: Option<String>,
+    /// Tags read from the page the link was clicked on; empty when it has none we can read.
+    source_tags: Vec<String>,
+}
+
+/// Returns the tag texts of a Printables model page. Each tag is a link to a tag search
+/// (`<a href="/search/models?q=tag:boat">boat</a>`, under the page's "Tags" heading as of
+/// 2026-11). If Printables changes that markup the script finds nothing and imports get no tags.
+const PRINTABLES_TAGS_SCRIPT: &str = r#"Array.from(document.querySelectorAll('a[href^="/search/models?q=tag:"]'), (link) => link.textContent.trim()).filter(Boolean)"#;
+
+/// How long a Printables deep link waits for the tag script before importing without tags, in
+/// case the webview never answers.
+const PRINTABLES_TAGS_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Wraps `call` so only its first call goes through; returns whether this call did.
+fn first_call_only<T>(call: impl Fn(T) + Send + Sync + 'static) -> impl Fn(T) -> bool + Clone {
+    let called = Arc::new(AtomicBool::new(false));
+    let call = Arc::new(call);
+
+    move |value| {
+        let first = !called.swap(true, Ordering::SeqCst);
+        if first {
+            call(value);
+        }
+
+        first
+    }
 }
 
 #[tauri::command]
@@ -203,6 +233,59 @@ struct DownloadFinishedEvent {
     url: String,
 }
 
+/// Emits a deep link clicked in the built-in browser with the page it was clicked on, and on a
+/// Printables model page that page's tags.
+fn emit_built_in_browser_deep_link(app_handle: &AppHandle, deep_link: String) {
+    let window = app_handle.get_webview_window("secondary");
+
+    if let Some(window) = window
+        && let Ok(source_url) = window.url()
+    {
+        let handle = app_handle.clone();
+        let source_url = source_url.to_string();
+        let is_printables_model = source_url.contains("printables.com/model/");
+        // Called by the tag script or by the timeout, whichever comes first, so each
+        // link imports once.
+        let emit = first_call_only(move |source_tags: Vec<String>| {
+            let _ = handle.emit(
+                "deep-link",
+                DeepLinkEmit {
+                    download_url: deep_link.clone(),
+                    source_url: Some(source_url.clone()),
+                    source_tags,
+                },
+            );
+        });
+
+        if is_printables_model {
+            // The page still shows the model here, as this navigation is cancelled
+            // below. The server can't read Printables pages itself (bot protection), so
+            // the tags are taken from the page the user has open.
+            let emit_with_tags = emit.clone();
+            match window.eval_with_callback(PRINTABLES_TAGS_SCRIPT, move |json| {
+                emit_with_tags(serde_json::from_str(&json).unwrap_or_default());
+            }) {
+                Ok(()) => {
+                    std::thread::spawn(move || {
+                        std::thread::sleep(PRINTABLES_TAGS_TIMEOUT);
+                        if emit(Vec::new()) {
+                            eprintln!(
+                                "Printables tag script did not answer; importing without tags"
+                            );
+                        }
+                    });
+                }
+                Err(error) => {
+                    eprintln!("Reading Printables tags failed: {error}");
+                    emit(Vec::new());
+                }
+            }
+        } else {
+            emit(Vec::new());
+        }
+    }
+}
+
 #[tauri::command]
 #[allow(clippy::too_many_lines)]
 async fn new_window_with_url(url: &str, app_handle: AppHandle) -> Result<(), ApplicationError> {
@@ -287,19 +370,7 @@ async fn new_window_with_url(url: &str, app_handle: AppHandle) -> Result<(), App
         if let Some(deep_link) = extract_deep_link(&url) {
             println!("Extracted deep link: {deep_link:?}");
 
-            let window = cloned_handle.get_webview_window("secondary");
-
-            if let Some(window) = window
-                && let Ok(source_url) = window.url()
-            {
-                let _ = cloned_handle.emit(
-                    "deep-link",
-                    DeepLinkEmit {
-                        download_url: deep_link,
-                        source_url: Some(source_url.to_string()),
-                    },
-                );
-            }
+            emit_built_in_browser_deep_link(&cloned_handle, deep_link);
 
             return false;
         }
@@ -433,6 +504,7 @@ fn emit_link(app: &AppHandle, link: &str) {
             DeepLinkEmit {
                 download_url: deep_link,
                 source_url: None,
+                source_tags: Vec::new(),
             },
         )
         .unwrap();
@@ -932,5 +1004,67 @@ mod tests {
                 "{link}"
             );
         }
+    }
+
+    #[test]
+    fn first_call_only_passes_only_the_first_value() {
+        let received = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let recorder = std::sync::Arc::clone(&received);
+        let emit = super::first_call_only(move |value: u32| recorder.lock().unwrap().push(value));
+
+        let first = emit(1);
+        let second = emit(2);
+
+        assert!(first);
+        assert!(!second);
+        assert_eq!(*received.lock().unwrap(), vec![1]);
+    }
+
+    #[test]
+    fn first_call_only_clone_shares_the_guard() {
+        let received = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let recorder = std::sync::Arc::clone(&received);
+        let emit = super::first_call_only(move |value: u32| recorder.lock().unwrap().push(value));
+        let clone = emit.clone();
+
+        let original_went_through = emit(1);
+        let clone_went_through = clone(2);
+
+        assert!(original_went_through);
+        assert!(!clone_went_through);
+        assert_eq!(*received.lock().unwrap(), vec![1]);
+    }
+
+    #[test]
+    fn first_call_only_lets_one_of_racing_threads_through() {
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = std::sync::Arc::clone(&calls);
+        let emit = super::first_call_only(move |(): ()| {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
+        let thread_count = 8;
+        // Every thread waits at the barrier so the calls actually overlap.
+        let barrier = std::sync::Barrier::new(thread_count);
+
+        let went_through = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..thread_count)
+                .map(|_| {
+                    let emit = emit.clone();
+                    let barrier = &barrier;
+                    scope.spawn(move || {
+                        barrier.wait();
+                        emit(())
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| handle.join().unwrap())
+                .filter(|went| *went)
+                .count()
+        });
+
+        assert_eq!(went_through, 1);
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 }

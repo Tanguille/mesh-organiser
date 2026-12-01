@@ -23,6 +23,7 @@ pub async fn add_model(
     delete_imported: bool,
     import_as_path: bool,
     origin_url: Option<String>,
+    source_tags: Option<Vec<String>>,
     open_in_slicer: bool,
     state: State<'_, TauriAppState>,
     app_handle: AppHandle,
@@ -35,6 +36,7 @@ pub async fn add_model(
         &state,
         &app_handle,
     );
+    import_state.source_tags = source_tags.unwrap_or_default();
     import_state = import_service::import_path(path, &state.app_state, import_state).await?;
 
     let model_ids = import_state.all_model_ids();

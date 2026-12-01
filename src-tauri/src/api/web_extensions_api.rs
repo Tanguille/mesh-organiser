@@ -153,11 +153,15 @@ async fn upload_model_file(
     url: &str,
     path: &Path,
     source_url: Option<String>,
+    source_tags: Vec<String>,
 ) -> Result<reqwest::Response, ApplicationError> {
     let mut form = reqwest::multipart::Form::new();
 
     if let Some(source_url) = source_url {
         form = form.text("source_url", source_url);
+    }
+    for tag in source_tags {
+        form = form.text("source_tag", tag);
     }
 
     let filename = path
@@ -233,8 +237,9 @@ async fn process_uploads(
             let client = client.clone();
             let url = url.clone();
             let source_url = import_state.origin_url.clone();
+            let source_tags = import_state.source_tags.clone();
             futures.spawn(async move {
-                let result = upload_model_file(&client, &url, &path, source_url).await;
+                let result = upload_model_file(&client, &url, &path, source_url, source_tags).await;
                 (path, result)
             });
         }
@@ -297,6 +302,7 @@ pub struct UploadResult {
 pub async fn upload_models_to_remote_server(
     paths: Vec<String>,
     source_url: Option<String>,
+    source_tags: Option<Vec<String>>,
     recursive: bool,
     open_in_slicer: bool,
     app_state: State<'_, TauriAppState>,
@@ -313,7 +319,7 @@ pub async fn upload_models_to_remote_server(
 
     let client = login(&token, &base_url).await?;
     let mut scan = service::import_service::expand_paths(&paths, recursive).await?;
-    let import_state = tauri_import_state::import_state_new_tauri(
+    let mut import_state = tauri_import_state::import_state_new_tauri(
         source_url,
         false,
         false,
@@ -321,6 +327,7 @@ pub async fn upload_models_to_remote_server(
         &app_state,
         &app_handle,
     );
+    import_state.source_tags = source_tags.unwrap_or_default();
     let import_state = process_uploads(&client, &base_url, &mut scan, import_state).await?;
 
     logout(&client, &base_url).await?;
@@ -359,12 +366,14 @@ mod tests {
         drop(directory);
     }
 
-    fn upload_server(upload_count: usize) -> (String, std::thread::JoinHandle<()>) {
+    /// Answers `upload_count` uploads, returning the request bodies it received once joined.
+    fn upload_server(upload_count: usize) -> (String, std::thread::JoinHandle<Vec<Vec<u8>>>) {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let base_url = format!("http://{}", listener.local_addr().unwrap());
         let server = std::thread::spawn(move || {
             let timeout = std::time::Duration::from_secs(5);
+            let mut request_bodies = Vec::new();
             for index in 0..upload_count {
                 let started = std::time::Instant::now();
                 let (stream, _) = loop {
@@ -383,7 +392,7 @@ mod tests {
                 stream.set_read_timeout(Some(timeout)).unwrap();
                 stream.set_write_timeout(Some(timeout)).unwrap();
                 let mut reader = std::io::BufReader::new(stream);
-                let mut line = String::new();
+                let mut line = String::default();
                 std::io::BufRead::read_line(&mut reader, &mut line).unwrap();
                 assert!(line.starts_with("POST /api/v1/models HTTP/1.1"));
                 let mut content_length = None;
@@ -400,6 +409,7 @@ mod tests {
                 }
                 let mut body = vec![0; content_length.unwrap()];
                 std::io::Read::read_exact(&mut reader, &mut body).unwrap();
+                request_bodies.push(body);
                 let first_id = index * 2 + 1;
                 let second_id = first_id + 1;
                 let body = format!("[{first_id},{second_id}]");
@@ -409,6 +419,8 @@ mod tests {
                 );
                 std::io::Write::write_all(reader.get_mut(), response.as_bytes()).unwrap();
             }
+
+            request_bodies
         });
 
         (base_url, server)
@@ -471,5 +483,43 @@ mod tests {
             mapped_ids.sort_unstable();
             assert_eq!(mapped_ids, expected_ids);
         }
+    }
+
+    #[tokio::test]
+    async fn process_uploads_sends_one_source_tag_field_per_tag() {
+        let directory = UploadDirectory(super::get_temp_dir("upload-tags-test"));
+        let path = directory.0.join("benchy.stl");
+        std::fs::write(&path, b"test model").unwrap();
+        let mut paths = vec![super::DirectoryScanModel {
+            path,
+            group_set: None,
+            group_name: None,
+            model_ids: None,
+        }];
+        let (base_url, server) = upload_server(1);
+        let mut state = service::import_state::ImportState::new(
+            None,
+            false,
+            false,
+            false,
+            db::model::user::User::default(),
+        );
+        state.source_tags = vec!["Benchy".to_string(), "boat".to_string()];
+        let client = super::reqwest::Client::builder()
+            .no_proxy()
+            .timeout(std::time::Duration::from_secs(5))
+            .build()
+            .unwrap();
+
+        super::process_uploads(&client, &base_url, &mut paths, state)
+            .await
+            .unwrap();
+        let request_bodies = server.join().unwrap();
+
+        assert_eq!(request_bodies.len(), 1);
+        let body = String::from_utf8_lossy(&request_bodies[0]);
+        assert_eq!(body.matches("name=\"source_tag\"").count(), 2);
+        assert!(body.contains("name=\"source_tag\"\r\n\r\nBenchy\r\n"));
+        assert!(body.contains("name=\"source_tag\"\r\n\r\nboat\r\n"));
     }
 }
