@@ -97,14 +97,25 @@ function browserLikeFetch(this: unknown): Promise<Response> {
 }
 
 describe("ServerRequestApi fetch binding", () => {
-  it("calls a native-like fetch without binding it to the instance", async () => {
-    const api = new ServerRequestApi("https://mesh.example", browserLikeFetch);
+  const api = new ServerRequestApi("https://mesh.example", browserLikeFetch);
 
-    await expect(
-      api.request("/login/password", HttpMethod.POST, {
-        email: "e",
-        password: "p",
-      }),
-    ).resolves.toEqual({});
-  });
+  it.each([
+    [
+      "request",
+      () => api.request("/login/password", HttpMethod.POST, { email: "e" }),
+    ],
+    [
+      "requestBinary",
+      () => api.requestBinary("/blobs/1/bytes", HttpMethod.GET),
+    ],
+    [
+      "sendBinary",
+      () => api.sendBinary("/models", HttpMethod.POST, new File([], "x.bin")),
+    ],
+  ])(
+    "%s calls a native-like fetch without binding it to the instance",
+    async (_name, call) => {
+      await expect(call()).resolves.toBeDefined();
+    },
+  );
 });
