@@ -635,6 +635,13 @@ pub fn run() {
                             eprintln!("Thumbnail backfill failed: {e}");
                         }
                     });
+
+                    // Separate task: it waits on MakerWorld's API, not on the thumbnail pass.
+                    let app_state = state.app_state.clone();
+                    let user = state.get_current_user();
+                    tauri::async_runtime::spawn(async move {
+                        service::makerworld_service::backfill_links(&app_state, &user).await;
+                    });
                 }
 
                 state.configure_deep_links(app.handle());

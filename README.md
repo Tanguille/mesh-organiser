@@ -29,13 +29,14 @@ Note: To open 'Open in ...' links from these websites, you need to enable them i
 ### [Printables](https://www.printables.com)
 
 - Redirect 'Open in PrusaSlicer' (and other slicers) to app (see settings)
-  - When using redirect from Printables, the link field is automatically filled
+  - When using redirect from Printables, the link field is automatically filled (newer uploads only link to printables.com, as their download link doesn't name the model)
 - Import .zip (models only)
   - Will automatically make group with .zip name
 
 ### [Makerworld](https://makerworld.com)
 
 - Redirect 'Open in Bambu Studio' to app (see settings)
+  - The link field is filled with the model's MakerWorld page
 - Ability to extract both model and thumbnail image (see settings)
 
 ## Structure breakdown

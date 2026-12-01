@@ -11,6 +11,7 @@ use tokio::{fs::File, io::AsyncWriteExt};
 
 use crate::{
     export_service::{ensure_unique_file, get_temp_dir},
+    makerworld_service,
     service_error::ServiceError,
     util::{cleanse_evil_from_name, path_to_utf8, percent_decode},
 };
@@ -104,6 +105,22 @@ fn makerworld_model_page_url(original_url: &str, response_url: &str) -> Option<S
         .map(|page| page.as_str().to_string())
 }
 
+/// The page of a Printables download: `media/prints/{id}/…` names the model, but newer uploads
+/// sit under a storage UUID that maps to no model, so those get the generic site link.
+/// `None` when `url` is not a Printables download.
+fn printables_model_page(url: &str) -> Option<String> {
+    let stripped = url.strip_prefix("https://files.printables.com/media/prints/")?;
+    let segment = stripped.split('/').next().unwrap_or_default();
+
+    Some(
+        if !segment.is_empty() && segment.bytes().all(|byte| byte.is_ascii_digit()) {
+            format!("https://printables.com/model/{segment}")
+        } else {
+            String::from("https://printables.com/")
+        },
+    )
+}
+
 /// Downloads the resource at `url` into `dir` (caller-provided; no temp dir created).
 /// Uses Content-Disposition or URL path segment for filename, cleanses it, writes to `dir`.
 /// Returns the file path and the response URL (for callers that need redirect/site logic).
@@ -169,21 +186,18 @@ pub async fn download_file(
         .to_string();
 
     let mut source_uri: Option<String> = None;
+    let mut is_makerworld = false;
     let site_filename = || -> String {
         if url.contains("makerworld") {
-            source_uri = Some(
-                makerworld_model_page_url(url, &response_url)
-                    .unwrap_or_else(|| String::from("https://makerworld.com/")),
-            );
+            // Resolved after the closure: the 3MF fallback needs to await.
+            is_makerworld = true;
+            source_uri = makerworld_model_page_url(url, &response_url);
             url.split("name=").last().unwrap_or("model.stl").to_string()
         } else if url.contains("thingiverse") {
             source_uri = Some(String::from("https://thingiverse.com/"));
             redirect_url_filename
-        } else if let Some(stripped) =
-            url.strip_prefix("https://files.printables.com/media/prints/")
-        {
-            let id = String::from(stripped.split('/').next().unwrap());
-            source_uri = Some(format!("https://printables.com/model/{id}"));
+        } else if let Some(page) = printables_model_page(url) {
+            source_uri = Some(page);
             current_filename
         } else if url.contains("nexprint") {
             source_uri = Some(String::from("https://nexprint.com/"));
@@ -200,6 +214,14 @@ pub async fn download_file(
     };
     let desired_filename = filename.map_or_else(site_filename, str::to_string);
 
+    if is_makerworld && source_uri.is_none() {
+        source_uri = Some(
+            makerworld_service::page_from_3mf(&file_path, makerworld_service::API_BASE)
+                .await
+                .unwrap_or_else(|| String::from(makerworld_service::GENERIC_PAGE)),
+        );
+    }
+
     let cleansed_desired = cleanse_evil_from_name(&desired_filename);
     let current_name = file_path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     if cleansed_desired != current_name {
@@ -215,7 +237,9 @@ pub async fn download_file(
 
 #[cfg(test)]
 mod tests {
-    use super::{makerworld_model_page_url, parse_content_disposition_filename};
+    use super::{
+        makerworld_model_page_url, parse_content_disposition_filename, printables_model_page,
+    };
 
     #[test]
     fn parse_content_disposition_filename_rfc5987_utf8_percent_encoded() {
@@ -496,5 +520,64 @@ mod tests {
             parse_content_disposition_filename(r"filename*=UTF-8''bad%FF.stl"),
             None
         );
+    }
+
+    #[test]
+    fn printables_model_page_numeric_id_links_the_model() {
+        let url = "https://files.printables.com/media/prints/205283/stls/1234_abc/part.stl";
+
+        let page = printables_model_page(url);
+
+        assert_eq!(
+            page,
+            Some("https://printables.com/model/205283".to_string())
+        );
+    }
+
+    #[test]
+    fn printables_model_page_storage_uuid_falls_back_to_site() {
+        // Newer uploads: the segment is a storage uuid, not a model id.
+        let url = "https://files.printables.com/media/prints/9f2cbe1d-1111-2222-3333-444455556666/stls/10399179_aa_bb/cabletie_usb_70mm.stl";
+
+        let page = printables_model_page(url);
+
+        assert_eq!(page, Some("https://printables.com/".to_string()));
+    }
+
+    #[test]
+    fn printables_model_page_mixed_digits_and_letters_falls_back_to_site() {
+        let url = "https://files.printables.com/media/prints/123abc/stls/part.stl";
+
+        let page = printables_model_page(url);
+
+        assert_eq!(page, Some("https://printables.com/".to_string()));
+    }
+
+    #[test]
+    fn printables_model_page_empty_segment_falls_back_to_site() {
+        let urls = [
+            "https://files.printables.com/media/prints/",
+            "https://files.printables.com/media/prints//x.stl",
+        ];
+
+        for url in urls {
+            let page = printables_model_page(url);
+
+            assert_eq!(page, Some("https://printables.com/".to_string()), "{url}");
+        }
+    }
+
+    #[test]
+    fn printables_model_page_none_when_not_a_printables_download() {
+        let urls = [
+            "https://makerworld.com/models/1",
+            "https://www.printables.com/model/3161",
+        ];
+
+        for url in urls {
+            let page = printables_model_page(url);
+
+            assert_eq!(page, None, "{url}");
+        }
     }
 }
