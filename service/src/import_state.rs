@@ -42,7 +42,8 @@ pub struct ImportState {
     pub import_as_path: bool,
     pub user: User,
     /// Tags of the source page read by the caller, e.g. from the page open in the built-in
-    /// browser. Empty when the caller had none; the import then looks them up itself.
+    /// browser. Empty when the caller had none; the import then looks them up itself. Only an
+    /// input to this import: the labels made from it are what is stored and synced.
     #[serde(skip)]
     pub source_tags: Vec<String>,
 
