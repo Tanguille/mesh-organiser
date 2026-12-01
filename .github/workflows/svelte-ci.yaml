@@ -33,7 +33,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # Same invariants `publish` checks before `tauri build`; running them on PRs
-      # stops an update that splits the tauri crate from @tauri-apps/api from merging.
+      # stops an update that splits a Tauri crate from its npm package from merging.
       - name: Check release invariants
         run: node scripts/check-package-cargo-version.mjs
 
