@@ -233,6 +233,59 @@ struct DownloadFinishedEvent {
     url: String,
 }
 
+/// Emits a deep link clicked in the built-in browser with the page it was clicked on, and on a
+/// Printables model page that page's tags.
+fn emit_built_in_browser_deep_link(app_handle: &AppHandle, deep_link: String) {
+    let window = app_handle.get_webview_window("secondary");
+
+    if let Some(window) = window
+        && let Ok(source_url) = window.url()
+    {
+        let handle = app_handle.clone();
+        let source_url = source_url.to_string();
+        let is_printables_model = source_url.contains("printables.com/model/");
+        // Called by the tag script or by the timeout, whichever comes first, so each
+        // link imports once.
+        let emit = first_call_only(move |source_tags: Vec<String>| {
+            let _ = handle.emit(
+                "deep-link",
+                DeepLinkEmit {
+                    download_url: deep_link.clone(),
+                    source_url: Some(source_url.clone()),
+                    source_tags,
+                },
+            );
+        });
+
+        if is_printables_model {
+            // The page still shows the model here, as this navigation is cancelled
+            // below. The server can't read Printables pages itself (bot protection), so
+            // the tags are taken from the page the user has open.
+            let emit_with_tags = emit.clone();
+            match window.eval_with_callback(PRINTABLES_TAGS_SCRIPT, move |json| {
+                emit_with_tags(serde_json::from_str(&json).unwrap_or_default());
+            }) {
+                Ok(()) => {
+                    std::thread::spawn(move || {
+                        std::thread::sleep(PRINTABLES_TAGS_TIMEOUT);
+                        if emit(Vec::new()) {
+                            eprintln!(
+                                "Printables tag script did not answer; importing without tags"
+                            );
+                        }
+                    });
+                }
+                Err(error) => {
+                    eprintln!("Reading Printables tags failed: {error}");
+                    emit(Vec::new());
+                }
+            }
+        } else {
+            emit(Vec::new());
+        }
+    }
+}
+
 #[tauri::command]
 #[allow(clippy::too_many_lines)]
 async fn new_window_with_url(url: &str, app_handle: AppHandle) -> Result<(), ApplicationError> {
@@ -317,54 +370,7 @@ async fn new_window_with_url(url: &str, app_handle: AppHandle) -> Result<(), App
         if let Some(deep_link) = extract_deep_link(&url) {
             println!("Extracted deep link: {deep_link:?}");
 
-            let window = cloned_handle.get_webview_window("secondary");
-
-            if let Some(window) = window
-                && let Ok(source_url) = window.url()
-            {
-                let handle = cloned_handle.clone();
-                let source_url = source_url.to_string();
-                let is_printables_model = source_url.contains("printables.com/model/");
-                // Called by the tag script or by the timeout, whichever comes first, so each
-                // link imports once.
-                let emit = first_call_only(move |source_tags: Vec<String>| {
-                    let _ = handle.emit(
-                        "deep-link",
-                        DeepLinkEmit {
-                            download_url: deep_link.clone(),
-                            source_url: Some(source_url.clone()),
-                            source_tags,
-                        },
-                    );
-                });
-
-                if is_printables_model {
-                    // The page still shows the model here, as this navigation is cancelled
-                    // below. The server can't read Printables pages itself (bot protection), so
-                    // the tags are taken from the page the user has open.
-                    let emit_with_tags = emit.clone();
-                    match window.eval_with_callback(PRINTABLES_TAGS_SCRIPT, move |json| {
-                        emit_with_tags(serde_json::from_str(&json).unwrap_or_default());
-                    }) {
-                        Ok(()) => {
-                            std::thread::spawn(move || {
-                                std::thread::sleep(PRINTABLES_TAGS_TIMEOUT);
-                                if emit(Vec::new()) {
-                                    eprintln!(
-                                        "Printables tag script did not answer; importing without tags"
-                                    );
-                                }
-                            });
-                        }
-                        Err(error) => {
-                            eprintln!("Reading Printables tags failed: {error}");
-                            emit(Vec::new());
-                        }
-                    }
-                } else {
-                    emit(Vec::new());
-                }
-            }
+            emit_built_in_browser_deep_link(&cloned_handle, deep_link);
 
             return false;
         }

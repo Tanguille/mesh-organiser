@@ -392,7 +392,7 @@ mod tests {
                 stream.set_read_timeout(Some(timeout)).unwrap();
                 stream.set_write_timeout(Some(timeout)).unwrap();
                 let mut reader = std::io::BufReader::new(stream);
-                let mut line = String::new();
+                let mut line = String::default();
                 std::io::BufRead::read_line(&mut reader, &mut line).unwrap();
                 assert!(line.starts_with("POST /api/v1/models HTTP/1.1"));
                 let mut content_length = None;
