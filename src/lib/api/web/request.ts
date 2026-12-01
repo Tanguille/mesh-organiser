@@ -12,7 +12,9 @@ export class ServerRequestApi implements IServerRequestApi {
 
   constructor(baseUrl: string, fetchImpl: Fetch) {
     this.baseUrl = baseUrl;
-    this.fetch = fetchImpl;
+    // `this.fetch(...)` would call the browser's native fetch with this class as `this`, which
+    // throws "Illegal invocation"; the arrow calls it unbound.
+    this.fetch = (input, init) => fetchImpl(input, init);
   }
 
   private async throwIfNotOk(
