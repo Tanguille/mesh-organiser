@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.2.1](https://github.com/Tanguille/mesh-organiser/compare/v5.2.0...v5.2.1) (2026-12-01)
+
+
+### Dependencies
+
+* **npm:** Update dependency oxfmt (0.80.0 ➔ 0.81.0) ([#731](https://github.com/Tanguille/mesh-organiser/issues/731)) ([2e3a505](https://github.com/Tanguille/mesh-organiser/commit/2e3a50598d3cfff1a809b21181317d1e44930ba6))
+* **tauri:** Update tauri ([#719](https://github.com/Tanguille/mesh-organiser/issues/719)) ([64a4379](https://github.com/Tanguille/mesh-organiser/commit/64a4379bd28fd63019a196bcf642543987785e88))
+
 ## [5.2.0](https://github.com/Tanguille/mesh-organiser/compare/v5.1.4...v5.2.0) (2026-12-01)
 
 
