@@ -70,9 +70,9 @@ strum = "0.28.0"
 tauri = { version = "2.13.0", features = ["wry", "dbus"], default-features = false }
 tauri-build = { version = "2.8.0", default-features = false }
 tauri-plugin-deep-link = "2.6.3"
-tauri-plugin-dialog = "2.8.4"
-tauri-plugin-fs = "2.7.1"
-tauri-plugin-http = { version = "2.9.0", features = [
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-fs = "2.8.0"
+tauri-plugin-http = { version = "2.10.0", features = [
     "cookies",
 ], default-features = false }
 tauri-plugin-opener = "2.7.3"
