@@ -36,32 +36,53 @@ if (tauri.version !== "../package.json") {
   process.exit(1);
 }
 
-// `tauri build` refuses to run when the tauri crate and @tauri-apps/api differ
-// in major.minor. v5.2.0's publish failed on exactly that (crate 2.12.7, api
-// 2.13.0) after a Renovate group landed only its npm half, which every PR check
-// missed. Compares the resolved versions, as the Tauri CLI does.
-const crateVersion = readFileSync("Cargo.lock", "utf-8").match(
-  /^name = "tauri"\nversion = "([^"]+)"/m,
-)?.[1];
-const apiVersion = readFileSync("pnpm-lock.yaml", "utf-8").match(
-  /^ {6}'@tauri-apps\/api':\n {8}specifier: .+\n {8}version: (\S+)/m,
-)?.[1];
+// `tauri build` refuses to run when a Tauri crate and its npm package differ in
+// major.minor: tauri vs @tauri-apps/api, and each tauri-plugin-<x> vs
+// @tauri-apps/plugin-<x>. v5.2.0's publish failed on tauri 2.12.7 vs api 2.13.0,
+// v5.2.1's on plugin-dialog and plugin-fs, and no PR check caught either.
+// Compares the resolved lockfile versions, as the Tauri CLI does. CRLF is
+// normalised because Windows runners check out with core.autocrlf.
+const readLock = (path) => readFileSync(path, "utf-8").replaceAll("\r\n", "\n");
+const cargoLock = readLock("Cargo.lock");
+const npmPairs = [
+  ...readLock("pnpm-lock.yaml").matchAll(
+    /^ {6}'@tauri-apps\/(api|plugin-[\w-]+)':\n {8}specifier: .+\n {8}version: (\S+)/gm,
+  ),
+];
 
-if (crateVersion == null || apiVersion == null) {
-  console.error(
-    `Could not read resolved versions: tauri crate in Cargo.lock (${crateVersion}), @tauri-apps/api in pnpm-lock.yaml (${apiVersion})`,
-  );
+if (npmPairs.length === 0) {
+  console.error("Could not read any @tauri-apps packages from pnpm-lock.yaml");
   process.exit(1);
 }
 
 const majorMinor = (version) => version.split(".").slice(0, 2).join(".");
-if (majorMinor(crateVersion) !== majorMinor(apiVersion)) {
+const checked = [];
+const mismatches = [];
+for (const [, npmName, npmVersion] of npmPairs) {
+  const crate = npmName === "api" ? "tauri" : `tauri-${npmName}`;
+  const crateVersion = cargoLock.match(
+    new RegExp(`^name = "${crate}"\nversion = "([^"]+)"`, "m"),
+  )?.[1];
+  if (crateVersion == null) {
+    mismatches.push(
+      `@tauri-apps/${npmName} ${npmVersion} has no ${crate} crate in Cargo.lock`,
+    );
+  } else if (majorMinor(crateVersion) !== majorMinor(npmVersion)) {
+    mismatches.push(
+      `${crate} ${crateVersion} vs @tauri-apps/${npmName} ${npmVersion}`,
+    );
+  } else {
+    checked.push(crate);
+  }
+}
+
+if (mismatches.length > 0) {
   console.error(
-    `Tauri version mismatch: tauri crate ${crateVersion} vs @tauri-apps/api ${apiVersion}; \`tauri build\` needs the same major.minor. Update both together.`,
+    `Tauri version mismatch; \`tauri build\` needs each crate and npm package on the same major.minor. Update both together:\n  ${mismatches.join("\n  ")}`,
   );
   process.exit(1);
 }
 
 console.log(
-  `Release invariants OK: app version ${pkg.version} (package.json, Cargo workspace, Tauri via ${tauriPath}), tauri ${crateVersion} / @tauri-apps/api ${apiVersion}`,
+  `Release invariants OK: app version ${pkg.version} (package.json, Cargo workspace, Tauri via ${tauriPath}); Tauri crate/npm pairs match: ${checked.join(", ")}`,
 );
