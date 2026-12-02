@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.2.2](https://github.com/Tanguille/mesh-organiser/compare/v5.2.1...v5.2.2) (2026-12-02)
+
+
+### Dependencies
+
+* **npm:** Update dependency @lucide/svelte (1.84.0 ➔ 1.85.0) ([#739](https://github.com/Tanguille/mesh-organiser/issues/739)) ([11d0332](https://github.com/Tanguille/mesh-organiser/commit/11d03326b08f9b49f61e6a7007ae926431c9e285))
+* **npm:** Update dependency svelte-check (4.7.8 ➔ 4.7.9) ([#735](https://github.com/Tanguille/mesh-organiser/issues/735)) ([cc84820](https://github.com/Tanguille/mesh-organiser/commit/cc8482016a903d545640f7e9ae4891140e52ffb8))
+* **npm:** Update dependency tailwind-merge (3.7.1 ➔ 3.7.2) ([#737](https://github.com/Tanguille/mesh-organiser/issues/737)) ([c90bc8d](https://github.com/Tanguille/mesh-organiser/commit/c90bc8d930e1ad947fa978856d287dac6186f8eb))
+* **tauri:** Update tauri ([#736](https://github.com/Tanguille/mesh-organiser/issues/736)) ([cf75812](https://github.com/Tanguille/mesh-organiser/commit/cf75812da617dcd8827ca29fa22b601e1d56b5db))
+
 ## [5.2.1](https://github.com/Tanguille/mesh-organiser/compare/v5.2.0...v5.2.1) (2026-12-01)
 
 
