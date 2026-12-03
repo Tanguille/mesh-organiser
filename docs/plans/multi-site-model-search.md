@@ -665,7 +665,7 @@ function that takes the HTTP client (Chunk 1, step 7); its existing functions be
 
 #### Wave 5 (sequential) — Web build
 
-- [ ] Chunk 8: Web build support (depends on Chunks 3, 7) — optional, see Decision 6
+- [x] Chunk 8: Web build support (depends on Chunks 3, 7) — optional, see Decision 6
 
 #### Wave 6 (sequential) — Live verification
 
@@ -1794,7 +1794,7 @@ After completing this chunk, use `/clear` and paste:
 
 ### Chunk 8: Web build support (optional)
 
-**Status:** Not Started
+**Status:** Complete (9aa8d7c4; Wave 5 gate passed 2026-12-03)
 **Wave:** 5
 **Estimated Context:** ~70k tokens
 **Complexity:** Medium
@@ -1889,10 +1889,10 @@ Files to create/modify:
 
 #### Verification
 
-- [ ] `cargo test -p web model_search` passes; `mise exec -- pnpm exec vitest run src/lib/api/web/model_search.test.ts` passes.
-- [ ] `cargo clippy --workspace --all-targets`, `check`, `lint`, `format:check` are clean.
-- [ ] End to end: build the frontend with `VITE_API_PLATFORM=web`, run the `web` binary from a directory whose `www` links to that build (`APP_CONFIG_PATH` pointing at a scratch `config.json`, `SERVER_PORT`, `LOCAL_ACCOUNT_PASSWORD`), create and log in as a regular user, search "benchy" on the import page, import a Printables result, and confirm the group exists with the source link.
-- [ ] End to end: `curl -i <server>/api/v1/model_search/sites` without a session cookie is refused.
+- [x] `cargo test -p web model_search` passes; `mise exec -- pnpm exec vitest run src/lib/api/web/model_search.test.ts` passes.
+- [x] `cargo clippy --workspace --all-targets`, `check`, `lint`, `format:check` are clean.
+- [x] End to end: build the frontend with `VITE_API_PLATFORM=web`, run the `web` binary from a directory whose `www` links to that build (`APP_CONFIG_PATH` pointing at a scratch `config.json`, `SERVER_PORT`, `LOCAL_ACCOUNT_PASSWORD`), create and log in as a regular user, search "benchy" on the import page, import a Printables result, and confirm the group exists with the source link.
+- [x] End to end: `curl -i <server>/api/v1/model_search/sites` without a session cookie is refused.
 
 > Verification MUST include at least one end-to-end check (not just unit tests).
 > The app must be in a working state after this chunk completes.
