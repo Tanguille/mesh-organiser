@@ -69,3 +69,48 @@ describe("settings trash retention", () => {
     },
   );
 });
+
+describe("settings model sites card", () => {
+  function renderWithSections(sections: SettingSection[]) {
+    getContainer().addSingleton(ISettingsApi, {
+      availableSections: () => sections,
+    });
+    render(Page);
+  }
+
+  afterEach(() => {
+    resetContainer();
+    configuration.thingiverse_token = configurationDefault().thingiverse_token;
+  });
+
+  it("stores what is typed into the Thingiverse field in configuration.thingiverse_token", async () => {
+    renderWithSections([SettingSection.ModelSites]);
+    const input = screen.getByLabelText(
+      "Thingiverse app token",
+    ) as HTMLInputElement;
+
+    await fireEvent.input(input, { target: { value: "app-token-123" } });
+
+    expect(configuration.thingiverse_token).toBe("app-token-123");
+  });
+
+  it("is absent when the settings api's sections do not include ModelSites", () => {
+    renderWithSections([SettingSection.Behaviour]);
+
+    expect(screen.queryByText("Model sites")).toBeNull();
+    expect(screen.queryByLabelText("Thingiverse app token")).toBeNull();
+    expect(screen.queryByLabelText("MyMiniFactory API key")).toBeNull();
+    expect(screen.queryByLabelText("Cults3D username")).toBeNull();
+    expect(screen.queryByLabelText("Cults3D API key")).toBeNull();
+  });
+
+  it.each([
+    "Thingiverse app token",
+    "MyMiniFactory API key",
+    "Cults3D API key",
+  ])("renders the %s input as a password field", (label) => {
+    renderWithSections([SettingSection.ModelSites]);
+
+    expect(screen.getByLabelText(label)).toHaveProperty("type", "password");
+  });
+});
