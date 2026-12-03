@@ -90,7 +90,7 @@
     toast.promise(promise, {
       loading: `Downloading ${result.title}`,
       success: `Downloaded ${result.title}`,
-      error: (e) => searchErrorMessage(e),
+      error: searchErrorMessage,
     });
     // The toast shows the failure; rethrowing would add a second one.
     await promise.catch(() => {});
