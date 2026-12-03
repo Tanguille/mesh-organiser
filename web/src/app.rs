@@ -322,6 +322,7 @@ impl App {
             .merge(auth_controller::router())
             .merge(crate::controller::blob_controller::router())
             .merge(crate::controller::model_controller::router())
+            .merge(crate::controller::model_search_controller::router())
             .merge(crate::controller::group_controller::router())
             .merge(crate::controller::label_controller::router())
             .merge(crate::controller::resource_controller::router())
