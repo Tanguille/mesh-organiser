@@ -650,8 +650,8 @@ function that takes the HTTP client (Chunk 1, step 7); its existing functions be
 
 #### Wave 2 (parallel) — First providers and frontend API
 
-- [ ] Chunk 2: MakerWorld and Sketchfab providers (depends on Chunk 1)
-- [ ] Chunk 3: Frontend API layer, merge and dedupe, configuration types (depends on Chunk 1)
+- [x] Chunk 2: MakerWorld and Sketchfab providers (depends on Chunk 1)
+- [x] Chunk 3: Frontend API layer, merge and dedupe, configuration types (depends on Chunk 1)
 
 #### Wave 3 (parallel) — Vendor-site providers and user interface
 
@@ -998,7 +998,7 @@ After completing this chunk, use `/clear` and paste:
 
 ### Chunk 2: MakerWorld and Sketchfab providers
 
-**Status:** Not Started
+**Status:** Complete (0f547fb9; Wave 2 gate passed 2026-12-03)
 **Wave:** 2
 **Estimated Context:** ~50k tokens
 **Complexity:** Medium
@@ -1076,9 +1076,9 @@ Files to create/modify:
 
 #### Verification
 
-- [ ] `cargo test -p service model_search` passes.
-- [ ] End to end against the real sites: `cargo test -p service -- --ignored live_makerworld` and `cargo test -p service -- --ignored live_sketchfab` pass.
-- [ ] `cargo clippy --workspace --all-targets` and `cargo fmt --all -- --check` are clean.
+- [x] `cargo test -p service model_search` passes.
+- [x] End to end against the real sites: `cargo test -p service -- --ignored live_makerworld` and `cargo test -p service -- --ignored live_sketchfab` pass.
+- [x] `cargo clippy --workspace --all-targets` and `cargo fmt --all -- --check` are clean.
 
 > Verification MUST include at least one end-to-end check (not just unit tests).
 > The app must be in a working state after this chunk completes.
@@ -1110,7 +1110,7 @@ After completing this chunk, use `/clear` and paste:
 
 ### Chunk 3: Frontend API layer, merge and dedupe, configuration types
 
-**Status:** Not Started
+**Status:** Complete (647aac45, 9ac71b58; Wave 2 gate passed 2026-12-03)
 **Wave:** 2
 **Estimated Context:** ~60k tokens
 **Complexity:** Medium
@@ -1214,9 +1214,9 @@ Files to create/modify:
 
 #### Verification
 
-- [ ] `mise exec -- pnpm exec vitest run src/lib/api/shared/model_search_api.test.ts src/lib/api/tauri/model_search.test.ts` passes.
-- [ ] `mise exec -- pnpm run check` and `lint` show no error in this chunk's files.
-- [ ] End to end (wave gate; configuration round trip through the new types): start the desktop app with a scratch profile whose `settings.json` holds `"thingiverse_token": "abc"`, change any setting on the settings page, quit, and confirm `settings.json` still holds `"thingiverse_token": "abc"` and now `"model_search_disabled_sites": ["Sketchfab"]`.
+- [x] `mise exec -- pnpm exec vitest run src/lib/api/shared/model_search_api.test.ts src/lib/api/tauri/model_search.test.ts` passes.
+- [x] `mise exec -- pnpm run check` and `lint` show no error in this chunk's files.
+- [x] End to end (wave gate; configuration round trip through the new types): start the desktop app with a scratch profile whose `settings.json` holds `"thingiverse_token": "abc"`, change any setting on the settings page, quit, and confirm `settings.json` still holds `"thingiverse_token": "abc"` and now `"model_search_disabled_sites": ["Sketchfab"]`.
 
 > Verification MUST include at least one end-to-end check (not just unit tests).
 > The app must be in a working state after this chunk completes.
