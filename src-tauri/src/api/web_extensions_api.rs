@@ -366,6 +366,15 @@ mod tests {
         drop(directory);
     }
 
+    /// Skips any environment proxy so requests reach the local mock server.
+    fn test_client() -> super::reqwest::Client {
+        super::reqwest::Client::builder()
+            .no_proxy()
+            .timeout(std::time::Duration::from_secs(5))
+            .build()
+            .unwrap()
+    }
+
     /// Answers `upload_count` uploads, returning the request bodies it received once joined.
     fn upload_server(upload_count: usize) -> (String, std::thread::JoinHandle<Vec<Vec<u8>>>) {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -453,11 +462,7 @@ mod tests {
                 false,
                 db::model::user::User::default(),
             );
-            let client = super::reqwest::Client::builder()
-                .no_proxy()
-                .timeout(std::time::Duration::from_secs(5))
-                .build()
-                .unwrap();
+            let client = test_client();
             let result = super::process_uploads(&client, &base_url, &mut paths, state)
                 .await
                 .unwrap();
@@ -505,11 +510,7 @@ mod tests {
             db::model::user::User::default(),
         );
         state.source_tags = vec!["Benchy".to_string(), "boat".to_string()];
-        let client = super::reqwest::Client::builder()
-            .no_proxy()
-            .timeout(std::time::Duration::from_secs(5))
-            .build()
-            .unwrap();
+        let client = test_client();
 
         super::process_uploads(&client, &base_url, &mut paths, state)
             .await
@@ -521,5 +522,32 @@ mod tests {
         assert_eq!(body.matches("name=\"source_tag\"").count(), 2);
         assert!(body.contains("name=\"source_tag\"\r\n\r\nBenchy\r\n"));
         assert!(body.contains("name=\"source_tag\"\r\n\r\nboat\r\n"));
+    }
+
+    /// The plugin's reqwest is built without default features, so TLS has to be enabled
+    /// explicitly; without it every https:// request fails before connecting (#742).
+    #[tokio::test]
+    async fn client_opens_a_tls_handshake_for_https_urls() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("https://{}/", listener.local_addr().unwrap());
+        let client = test_client();
+
+        // The server reads one byte and drops the stream, which ends the client's handshake.
+        let (_, first_byte) = tokio::join!(
+            client.get(url).send(),
+            tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                let (mut stream, _) = listener.accept().await?;
+                tokio::io::AsyncReadExt::read_u8(&mut stream).await
+            })
+        );
+
+        // 0x16 is the TLS handshake record type that starts every ClientHello.
+        assert_eq!(
+            first_byte
+                .expect("client never connected to the https:// server")
+                .unwrap(),
+            0x16,
+            "client never sent a TLS ClientHello to the https:// server"
+        );
     }
 }

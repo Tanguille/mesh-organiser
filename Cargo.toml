@@ -72,8 +72,12 @@ tauri-build = { version = "2.8.0", default-features = false }
 tauri-plugin-deep-link = "2.6.3"
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-fs = "2.8.0"
+# default-features = false drops the plugin's TLS backend, so enable one explicitly or every
+# https:// request fails. Native roots trust the OS store, so self-hosted servers behind a
+# private CA work too.
 tauri-plugin-http = { version = "2.10.0", features = [
     "cookies",
+    "rustls-tls-native-roots",
 ], default-features = false }
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-os = "2.4.0"
