@@ -21,16 +21,12 @@ struct Payload {
 struct Item {
     id: String,
     group_name: String,
-    #[serde(default)]
     url_alias: Option<String>,
     /// Empty when the model states no licence.
-    #[serde(default)]
     license: Option<String>,
-    #[serde(default)]
     total_price: Option<f64>,
     #[serde(default)]
     is_pay: bool,
-    #[serde(default)]
     user_info: Option<UserInfo>,
     #[serde(default)]
     covers: Vec<Cover>,
@@ -100,7 +96,8 @@ fn is_free(item: &Item) -> bool {
 
 #[cfg(test)]
 mod tests {
-    /// The live search answer for "benchy", page 2 (plan, "Evidence"), trimmed to one hit.
+    /// The live search answer for "benchy", page 2
+    /// (docs/model-search.md, "Checking an endpoint by hand"), trimmed to one hit.
     const SEARCH_FIXTURE: &str = r#"{"result":{"list":[
         {"id":"68189091bf737a7e52edcfbf","groupName":"Benchy Glass Shower Towel Hook","urlAlias":"benchy-glass-shower-towel-hook","license":"CC BY-NC-ND","totalPrice":0,"isPay":false,"userInfo":{"nickName":"Valeria Momo Mattia","userId":1},"covers":[{"url":"https://pic2-cdn.creality.com/comp/model/hook.jpg"}]}
     ],"count":1000},"code":0,"msg":"success","reqId":"abc"}"#;

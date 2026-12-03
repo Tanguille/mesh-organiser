@@ -21,13 +21,10 @@ struct Payload {
 struct Item {
     model_id: String,
     model_name: String,
-    #[serde(default)]
     creator: Option<Creator>,
-    #[serde(default)]
     main_image: Option<Image>,
     model_url: String,
     /// Empty when the model states no licence.
-    #[serde(default)]
     license: Option<String>,
     #[serde(default)]
     free: bool,
@@ -83,7 +80,7 @@ fn to_result(item: Item) -> Option<SearchResult> {
 
 #[cfg(test)]
 mod tests {
-    /// The live hit for "benchy" (plan, "Evidence").
+    /// The live hit for "benchy" (docs/model-search.md, "Checking an endpoint by hand").
     const FIXTURE_ITEM: &str = r#"{"modelId":"9593029","modelName":"BENCHY CHRISTMAS","modelUrl":"https://www.voxelshare.com/models/9593029-benchy-christmas","free":true,"license":"CC BY","source":"Voxelshare","creator":{"nickname":"Daniel Roach"},"mainImage":{"url":"https://webimage.voxelshare.com/models/9593029/images/0.webp"}}"#;
 
     /// The fixture hit, a paid hit, then fixture hits up to `count` items.

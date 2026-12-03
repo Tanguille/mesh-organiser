@@ -13,7 +13,6 @@ pub const API_BASE: &str = "https://www.myminifactory.com";
 /// live answer.
 #[derive(Deserialize)]
 struct SearchResponse {
-    #[serde(default)]
     total_count: Option<u64>,
     #[serde(default)]
     items: Vec<Item>,
@@ -23,13 +22,10 @@ struct SearchResponse {
 struct Item {
     id: u64,
     name: String,
-    #[serde(default)]
     url: Option<String>,
-    #[serde(default)]
     designer: Option<Designer>,
     #[serde(default)]
     images: Vec<Image>,
-    #[serde(default)]
     license: Option<String>,
     #[serde(default)]
     licenses: Vec<License>,
@@ -39,9 +35,7 @@ struct Item {
 
 #[derive(Deserialize)]
 struct Designer {
-    #[serde(default)]
     username: Option<String>,
-    #[serde(default)]
     name: Option<String>,
 }
 
@@ -49,7 +43,6 @@ struct Designer {
 struct Image {
     #[serde(default)]
     is_primary: bool,
-    #[serde(default)]
     thumbnail: Option<Thumbnail>,
 }
 
@@ -122,7 +115,7 @@ fn thumbnail(images: &[Image]) -> Option<&str> {
         .map(|thumbnail| thumbnail.url.as_str())
 }
 
-/// Whether a `store` licence marks the item as sold (plan, open point U4).
+/// Whether a `store` licence marks the item as sold (docs/model-search.md, open point U4).
 fn is_store_item(licenses: &[License]) -> bool {
     licenses
         .iter()

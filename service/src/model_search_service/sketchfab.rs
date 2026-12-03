@@ -14,7 +14,6 @@ const MIN_THUMBNAIL_WIDTH: u32 = 256;
 #[derive(Deserialize)]
 struct SearchResponse {
     /// The next page's URL; `None` on the last page.
-    #[serde(default)]
     next: Option<String>,
     results: Vec<Model>,
 }
@@ -24,14 +23,11 @@ struct SearchResponse {
 struct Model {
     uid: String,
     name: String,
-    #[serde(default)]
     user: Option<User>,
     viewer_url: String,
-    #[serde(default)]
     license: Option<License>,
     #[serde(default)]
     tags: Vec<Tag>,
-    #[serde(default)]
     thumbnails: Option<Thumbnails>,
 }
 
@@ -117,8 +113,9 @@ fn thumbnail(images: &[Image]) -> Option<&Image> {
 
 #[cfg(test)]
 mod tests {
-    /// The live search answer for "benchy" (plan, "Evidence"), trimmed to one result. The images
-    /// are out of width order so the pick cannot rely on position.
+    /// The live search answer for "benchy" (docs/model-search.md, "Checking an endpoint by hand"),
+    /// trimmed to one result. The images are out of width order so the pick cannot rely on
+    /// position.
     const SEARCH_FIXTURE: &str = r#"{"cursors":{"next":"22","previous":"18"},"next":"https://api.sketchfab.com/v3/search?type=models&q=benchy&cursor=22","previous":null,"results":[
         {"uid":"cb880a54b64342ec984c86e52827790a","name":"AI OpenScan Benchy","user":{"displayName":"OpenScan","username":"openscan"},"license":{"label":"CC Attribution","slug":"by"},"viewerUrl":"https://sketchfab.com/3d-models/ai-openscan-benchy-cb880a54b64342ec984c86e52827790a","tags":[{"name":"benchy","slug":"benchy"},{"name":"scan","slug":"scan"}],"thumbnails":{"images":[
             {"url":"https://media.sketchfab.com/models/cb88/thumbnails/1024.jpeg","width":1024,"height":576},

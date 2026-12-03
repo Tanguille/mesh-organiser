@@ -43,7 +43,6 @@ struct SearchData {
 /// answer.
 #[derive(Deserialize)]
 struct SearchBatch {
-    #[serde(default)]
     total: Option<u64>,
     #[serde(default)]
     results: Vec<Creation>,
@@ -54,15 +53,10 @@ struct SearchBatch {
 struct Creation {
     id: String,
     name: String,
-    #[serde(default)]
     short_url: Option<String>,
-    #[serde(default)]
     illustration_image_url: Option<String>,
-    #[serde(default)]
     creator: Option<Creator>,
-    #[serde(default)]
     license: Option<License>,
-    #[serde(default)]
     price: Option<Price>,
     #[serde(default)]
     tags: Vec<String>,
@@ -80,7 +74,6 @@ struct License {
 
 #[derive(Deserialize)]
 struct Price {
-    #[serde(default)]
     cents: Option<i64>,
 }
 
@@ -142,7 +135,7 @@ fn to_result(creation: Creation) -> Option<SearchResult> {
 
 #[cfg(test)]
 mod tests {
-    /// Shaped like the query in the plan: a free creation, a paid one, one without a price and one
+    /// Shaped like the `SEARCH` query: a free creation, a paid one, one without a price and one
     /// without an `https` short URL.
     const SEARCH_FIXTURE: &str = r#"{"data":{"creationsSearchBatch":{"total":45,"results":[
         {"id":"Q3JlYXRpb24tMQ==","name":"Phone Stand","shortUrl":"https://cults3d.com/:1001","illustrationImageUrl":"https://files.cults3d.com/uploaders/1001/illustration-file/stand.jpg","creator":{"nick":"maker_one"},"license":{"name":"CC BY"},"price":{"cents":0},"tags":["phone","stand"]},
@@ -240,11 +233,8 @@ mod tests {
 
         let result = super::search(&server.uri(), "benchy", 1, "nick-1", "key-1").await;
 
-        let Err(crate::service_error::ServiceError::InternalError(message)) = result else {
-            panic!("expected InternalError");
-        };
         assert_eq!(
-            message,
+            super::super::tests::internal_error(result),
             "Field 'creationsSearchBatch' is missing required arguments: query"
         );
     }

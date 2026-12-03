@@ -566,7 +566,9 @@ impl<T> Envelope<T> {
 #[cfg(test)]
 mod tests {
     /// The `InternalError` message of `result`, failing the test on `Ok` or another variant.
-    fn internal_error<T>(result: Result<T, crate::service_error::ServiceError>) -> String {
+    pub(super) fn internal_error<T>(
+        result: Result<T, crate::service_error::ServiceError>,
+    ) -> String {
         match result {
             Err(crate::service_error::ServiceError::InternalError(message)) => message,
             Err(other) => panic!("expected InternalError, got {other:?}"),
@@ -582,7 +584,7 @@ mod tests {
     }
 
     /// A Wiremock server that fails the test when it receives any request.
-    async fn server_expecting_no_request() -> wiremock::MockServer {
+    pub(super) async fn server_expecting_no_request() -> wiremock::MockServer {
         let server = wiremock::MockServer::start().await;
         wiremock::Mock::given(wiremock::matchers::any())
             .respond_with(wiremock::ResponseTemplate::new(200))

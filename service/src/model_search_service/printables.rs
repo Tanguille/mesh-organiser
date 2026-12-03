@@ -74,14 +74,10 @@ struct Item {
     id: String,
     name: String,
     slug: String,
-    #[serde(default)]
     image: Option<Image>,
-    #[serde(default)]
     user: Option<User>,
-    #[serde(default)]
     license: Option<License>,
     /// Only checked for presence: a priced model is not free.
-    #[serde(default)]
     price: Option<serde_json::Value>,
     #[serde(default)]
     premium: bool,
@@ -136,9 +132,7 @@ struct LinkData {
 #[derive(Deserialize)]
 struct LinkResult {
     ok: bool,
-    #[serde(default)]
     errors: Option<Vec<LinkError>>,
-    #[serde(default)]
     output: Option<LinkOutput>,
 }
 
@@ -280,7 +274,8 @@ async fn graphql<T: DeserializeOwned>(
 
 #[cfg(test)]
 mod tests {
-    /// The live search answer for "benchy" (plan, "Evidence"), trimmed to two items.
+    /// The live search answer for "benchy" (docs/model-search.md, "Checking an endpoint by hand"),
+    /// trimmed to two items.
     const SEARCH_FIXTURE: &str = r#"{"data":{"result":{"totalCount":3906,"items":[
         {"id":"3161","name":"3D BENCHY","slug":"3d-benchy","image":{"filePath":"media/prints/3161/images/20206_70fde6a0-6da1-4522-ba46-25f1bece7199/benchy.jpg"},"user":{"publicUsername":"Prusa Research","handle":"Prusa3D"},"license":{"id":"7","name":"Creative Commons — Public Domain","abbreviation":"CC0"},"price":null,"premium":false,"nsfw":false,"tags":[{"name":"boat"},{"name":"test"},{"name":"benchy"},{"name":"testmodel"}]},
         {"id":"4242","name":"Benchy Tugboat","slug":"benchy-tugboat","image":null,"user":null,"license":null,"price":null,"premium":false,"nsfw":false,"tags":[]}
@@ -295,14 +290,6 @@ mod tests {
             .expect(calls)
             .mount(server)
             .await;
-    }
-
-    fn internal_error<T>(result: Result<T, crate::service_error::ServiceError>) -> String {
-        match result {
-            Err(crate::service_error::ServiceError::InternalError(message)) => message,
-            Err(other) => panic!("expected InternalError, got {other:?}"),
-            Ok(_) => panic!("expected an error"),
-        }
     }
 
     #[tokio::test]
@@ -387,7 +374,7 @@ mod tests {
 
         let result = super::search(&server.uri(), "benchy", 1).await;
 
-        assert!(internal_error(result).contains("boom"));
+        assert!(super::super::tests::internal_error(result).contains("boom"));
     }
 
     #[tokio::test]
@@ -425,12 +412,7 @@ mod tests {
 
     #[tokio::test]
     async fn files_rejects_a_non_numeric_id_without_a_request() {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::any())
-            .respond_with(wiremock::ResponseTemplate::new(200))
-            .expect(0)
-            .mount(&server)
-            .await;
+        let server = super::super::tests::server_expecting_no_request().await;
 
         let result = super::files(&server.uri(), "../1").await;
 
@@ -457,7 +439,10 @@ mod tests {
 
         let result = super::files(&server.uri(), "3161").await;
 
-        assert_eq!(internal_error(result), "File is not available");
+        assert_eq!(
+            super::super::tests::internal_error(result),
+            "File is not available"
+        );
     }
 
     #[tokio::test]

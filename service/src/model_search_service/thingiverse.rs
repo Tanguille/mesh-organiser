@@ -12,10 +12,9 @@ pub const API_BASE: &str = "https://api.thingiverse.com";
 pub const DOWNLOAD_HOSTS: &[&str] = &["cdn.thingiverse.com"];
 
 /// Every field but `id` and `name` is optional: the shapes come from the API document, not from a
-/// live answer (plan, open point U3).
+/// live answer (docs/model-search.md, open point U3).
 #[derive(Deserialize)]
 struct SearchResponse {
-    #[serde(default)]
     total: Option<u64>,
     #[serde(default)]
     hits: Vec<Hit>,
@@ -25,13 +24,9 @@ struct SearchResponse {
 struct Hit {
     id: u64,
     name: String,
-    #[serde(default)]
     creator: Option<Creator>,
-    #[serde(default)]
     thumbnail: Option<String>,
-    #[serde(default)]
     public_url: Option<String>,
-    #[serde(default)]
     license: Option<String>,
     #[serde(default)]
     tags: Vec<Tag>,
@@ -51,7 +46,6 @@ struct Tag {
 struct File {
     #[serde(default)]
     name: String,
-    #[serde(default)]
     direct_url: Option<String>,
 }
 
@@ -101,8 +95,8 @@ fn to_result(hit: Hit) -> SearchResult {
 }
 
 /// The files of thing `id` that have a direct link.
-// ponytail: `direct_url` is assumed to download without the token (plan, open point U2); if not,
-// emit `download_url` and send the bearer header with the download.
+// ponytail: `direct_url` is assumed to download without the token (docs/model-search.md, open
+// point U2); if not, emit `download_url` and send the bearer header with the download.
 pub async fn files(api_base: &str, id: &str, token: &str) -> Result<Vec<RemoteFile>, ServiceError> {
     let id = super::numeric_id(id)?;
     let request = super::client()?
@@ -127,14 +121,6 @@ mod tests {
     const SEARCH_FIXTURE: &str = r#"{"total":45,"hits":[
         {"id":2194278,"name":"Phone Stand","url":"https://api.thingiverse.com/things/2194278","public_url":"https://www.thingiverse.com/thing:2194278","thumbnail":"https://cdn.thingiverse.com/renders/aa/bb/phone_stand_thumb_medium.jpg","creator":{"id":1,"name":"maker_one","public_url":"https://www.thingiverse.com/maker_one"},"is_private":false,"is_purchased":false,"is_published":true,"license":"Creative Commons - Attribution","tags":[{"name":"phone","tag":"phone"},{"name":"stand","tag":"stand"}]}
     ]}"#;
-
-    fn internal_error<T>(result: Result<T, crate::service_error::ServiceError>) -> String {
-        match result {
-            Err(crate::service_error::ServiceError::InternalError(message)) => message,
-            Err(other) => panic!("expected InternalError, got {other:?}"),
-            Ok(_) => panic!("expected an error"),
-        }
-    }
 
     #[tokio::test]
     async fn search_sends_the_bearer_token_and_query_and_maps_the_fixture() {
@@ -239,7 +225,7 @@ mod tests {
         let result = super::search(&server.uri(), "benchy", 1, "token-1").await;
 
         assert_eq!(
-            internal_error(result),
+            super::super::tests::internal_error(result),
             "Thingiverse rejected the credentials"
         );
     }
@@ -274,12 +260,7 @@ mod tests {
 
     #[tokio::test]
     async fn files_rejects_a_non_numeric_id_without_a_request() {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::any())
-            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("[]"))
-            .expect(0)
-            .mount(&server)
-            .await;
+        let server = super::super::tests::server_expecting_no_request().await;
 
         let result = super::files(&server.uri(), "12abc", "token-1").await;
 

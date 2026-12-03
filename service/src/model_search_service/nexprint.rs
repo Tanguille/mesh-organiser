@@ -28,9 +28,7 @@ struct Item {
     /// Like `G5169713`; the page URL is built from it.
     model_id: String,
     model_name: String,
-    #[serde(default)]
     author_name: Option<String>,
-    #[serde(default)]
     cover_img_url: Option<String>,
 }
 
@@ -90,7 +88,8 @@ fn is_plain_id(id: &str) -> bool {
 mod tests {
     const SEARCH_PATH: &str = "/gateway/api/v1/model-library-server/model-base-info/search";
 
-    /// The live search answer for "benchy", page 2 (plan, "Evidence"), trimmed to one hit.
+    /// The live search answer for "benchy", page 2
+    /// (docs/model-search.md, "Checking an endpoint by hand"), trimmed to one hit.
     const SEARCH_FIXTURE: &str = r#"{"code":0,"data":{"pageResult":{"list":[
         {"id":"1974451356672475136","modelId":"G5169713","modelName":"Original 3D Benchy","authorName":"MaxStudios","coverImgUrl":"https://np.nexprint.com/images/benchy.jpg","licenseType":6}
     ],"total":230}},"msg":"","traceId":"abc"}"#;

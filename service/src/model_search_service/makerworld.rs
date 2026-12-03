@@ -18,12 +18,10 @@ struct Hit {
     title: String,
     #[serde(default)]
     slug: String,
-    #[serde(default)]
     cover: Option<String>,
     /// Empty when the design states no licence.
-    #[serde(default)]
     license: Option<String>,
-    #[serde(default, rename = "designCreator")]
+    #[serde(rename = "designCreator")]
     design_creator: Option<DesignCreator>,
     #[serde(default)]
     tags: Vec<String>,
@@ -78,7 +76,8 @@ fn to_result(hit: Hit) -> Option<SearchResult> {
 
 #[cfg(test)]
 mod tests {
-    /// The live search answer for "benchy" (plan, "Evidence"), trimmed to two hits.
+    /// The live search answer for "benchy" (docs/model-search.md, "Checking an endpoint by hand"),
+    /// trimmed to two hits.
     const SEARCH_FIXTURE: &str = r#"{"total":4224,"hits":[
         {"id":1245872,"title":"Mini Articulated Dragon","slug":"mini-articulated-dragon-02","cover":"https://makerworld.bblmw.com/makerworld/model/dragon.jpg","license":"Standard Digital File License","designCreator":{"name":"Printzee","uid":1},"tags":["dragon","articulated"],"is_point_redeemable":false,"likeCount":12},
         {"id":1245873,"title":"Benchy","slug":"benchy","cover":"https://makerworld.bblmw.com/makerworld/model/benchy.jpg","license":"BY-ND","designCreator":{"name":"Someone"},"tags":[],"is_point_redeemable":false}

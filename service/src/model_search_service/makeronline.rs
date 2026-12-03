@@ -27,9 +27,7 @@ struct Pagination {
 struct Item {
     mold_id: u64,
     title: String,
-    #[serde(default)]
     user_display_name: Option<String>,
-    #[serde(default)]
     mold_image: Option<String>,
     target_url: String,
     #[serde(default)]
@@ -74,8 +72,9 @@ fn to_result(item: Item) -> Option<SearchResult> {
 
 #[cfg(test)]
 mod tests {
-    /// The live search answer for "benchy", page 2 (plan, "Evidence"), trimmed to two hits; the
-    /// second has a non-`https` target URL.
+    /// The live search answer for "benchy", page 2
+    /// (docs/model-search.md, "Checking an endpoint by hand"), trimmed to two hits; the second has
+    /// a non-`https` target URL.
     const SEARCH_FIXTURE: &str = r#"{"code":0,"message":"Successful operation","data":{"page":{"total":377,"per_page":50,"current_page":2,"last_page":8},"data":[
         {"mold_id":185790,"title":"Benchy Mimic","user_display_name":"MZ4250","mold_image":"https://cdn-acop.makeronline.com/mimic.jpg","target_url":"https://www.makeronline.com/model/Benchy-Mimic/185790.html","license":6,"is_premium":false},
         {"mold_id":185791,"title":"Plain link","target_url":"http://www.makeronline.com/model/Plain/185791.html","is_premium":true}
