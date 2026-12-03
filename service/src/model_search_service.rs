@@ -34,9 +34,7 @@ mod thingiverse;
 mod voxelshare;
 
 /// The site order: the order of the site chips and of a merged card's sources.
-#[derive(
-    Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, strum::Display, strum::EnumIter,
-)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, strum::EnumIter)]
 pub enum ModelSite {
     Printables,
     MakerWorld,
@@ -395,9 +393,8 @@ async fn download_file(
     file: RemoteFile,
     directory: &Path,
 ) -> Result<(), ServiceError> {
-    let saved =
-        download_file_service::download_file_with_client(client, &file.url, directory).await?;
-    let saved = PathBuf::from(saved.path);
+    let (saved, _) =
+        download_file_service::download_file_to_dir(client, &file.url, directory).await?;
     if !import_service::is_supported_extension(&saved) {
         let renamed =
             export_service::ensure_unique_file(directory, &cleanse_evil_from_name(&file.name));
@@ -1019,15 +1016,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn download_myminifactory_and_cults3d_are_refused_before_any_request() {
-        for site in [super::ModelSite::MyMiniFactory, super::ModelSite::Cults3d] {
+    async fn download_sites_without_direct_import_are_refused_before_any_request() {
+        // `download` has no injectable base URL; returning before the first `await` is what keeps
+        // it off the network.
+        for site in [
+            super::ModelSite::MakerWorld,
+            super::ModelSite::MyMiniFactory,
+            super::ModelSite::Cults3d,
+        ] {
             let result =
                 super::download(site, "1", "Benchy", &crate::Configuration::default()).await;
 
             let message = internal_error(result);
             assert!(
                 message.contains("cannot be downloaded by the app"),
-                "{site}: {message}"
+                "{site:?}: {message}"
             );
         }
     }
@@ -1095,24 +1098,5 @@ mod tests {
         let message = internal_error(envelope_data(r#"{"code":0,"msg":""}"#));
 
         assert!(message.contains("Creality Cloud"), "{message}");
-    }
-
-    #[tokio::test]
-    async fn download_makerworld_is_refused_before_any_request() {
-        // `download` has no injectable base URL; returning before the first `await` is what keeps
-        // it off the network.
-        let result = super::download(
-            super::ModelSite::MakerWorld,
-            "1245872",
-            "Mini Articulated Dragon",
-            &crate::Configuration::default(),
-        )
-        .await;
-
-        let message = internal_error(result);
-        assert!(
-            message.contains("cannot be downloaded by the app"),
-            "{message}"
-        );
     }
 }

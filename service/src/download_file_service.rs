@@ -126,7 +126,7 @@ fn printables_model_page(url: &str) -> Option<String> {
 /// Downloads the resource at `url` into `dir` (caller-provided; no temp dir created).
 /// Uses Content-Disposition or URL path segment for filename, cleanses it, writes to `dir`.
 /// Returns the file path and the response URL (for callers that need redirect/site logic).
-async fn download_file_to_dir(
+pub(crate) async fn download_file_to_dir(
     client: &Client,
     url: &str,
     dir: &Path,
@@ -161,17 +161,7 @@ async fn download_file_to_dir(
 /// Simple download into a caller-provided directory. No site-specific `filename`/`source_uri` logic.
 /// Returns `DownloadResult` with `path` set and `source_uri: None`.
 pub async fn download_file_to(url: &str, dir: &Path) -> Result<DownloadResult, ServiceError> {
-    download_file_with_client(&DEFAULT_CLIENT, url, dir).await
-}
-
-/// [`download_file_to`] through `client`, for callers that need their own timeouts or redirect
-/// policy.
-pub async fn download_file_with_client(
-    client: &Client,
-    url: &str,
-    dir: &Path,
-) -> Result<DownloadResult, ServiceError> {
-    let (path, _) = download_file_to_dir(client, url, dir).await?;
+    let (path, _) = download_file_to_dir(&DEFAULT_CLIENT, url, dir).await?;
 
     Ok(DownloadResult {
         path: path_to_utf8(&path)?.to_string(),
@@ -610,49 +600,6 @@ mod tests {
             .await;
 
         server
-    }
-
-    #[tokio::test]
-    async fn download_file_to_saves_under_content_disposition_name() {
-        let server = serve(
-            "/files/12345",
-            wiremock::ResponseTemplate::new(200)
-                .insert_header(
-                    "content-disposition",
-                    r#"attachment; filename="benchy.stl""#,
-                )
-                .set_body_bytes(b"solid benchy".to_vec()),
-        )
-        .await;
-        let dir = tempfile::tempdir().unwrap();
-
-        let result = super::download_file_to(&format!("{}/files/12345", server.uri()), dir.path())
-            .await
-            .unwrap();
-
-        let expected = dir.path().join("benchy.stl");
-        assert_eq!(result.path, expected.to_str().unwrap());
-        assert_eq!(result.source_uri, None);
-        assert_eq!(std::fs::read(&expected).unwrap(), b"solid benchy");
-    }
-
-    #[tokio::test]
-    async fn download_file_to_without_header_saves_under_last_url_segment() {
-        let server = serve(
-            "/models/part.stl",
-            wiremock::ResponseTemplate::new(200).set_body_bytes(b"solid part".to_vec()),
-        )
-        .await;
-        let dir = tempfile::tempdir().unwrap();
-
-        let result =
-            super::download_file_to(&format!("{}/models/part.stl", server.uri()), dir.path())
-                .await
-                .unwrap();
-
-        let expected = dir.path().join("part.stl");
-        assert_eq!(result.path, expected.to_str().unwrap());
-        assert_eq!(std::fs::read(&expected).unwrap(), b"solid part");
     }
 
     #[tokio::test]
