@@ -130,15 +130,15 @@ API documents used for the credentialed sites:
 
 ### Not confirmed yet (needs the user's own credentials; resolved in Chunk 9)
 
-| #   | Open point                                                                                                                                                      | Fallback if it turns out otherwise                                     |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| U1  | Thingiverse: the "App Token" shown on a user's own app (`thingiverse.com/apps/create`) works as `Authorization: Bearer`. The docs only describe the OAuth flow. | The settings text asks for an OAuth access token instead.              |
-| U2  | Thingiverse: `direct_url` on `cdn.thingiverse.com` downloads without the token.                                                                                 | Download `download_url` with the bearer header (Chunk 7, step 5).      |
-| U3  | Thingiverse: live search hits carry every `thing_schema` field.                                                                                                 | Every field except `id` and `name` is optional in the response struct. |
-| U4  | MyMiniFactory: a `licenses[]` entry of type `store` marks a paid model.                                                                                         | `free` stays `true` for every result.                                  |
-| U5  | Cults3D: `creationsSearchBatch` accepts `offset`.                                                                                                               | One page only: `has_more` is `false`.                                  |
-| U6  | Printables: `fileType: stl` also fetches the 3MF/STEP/OBJ entries of `stls`.                                                                                    | Map the file extension to the enum value the API names in its error.   |
-| U7  | Nexprint `licenseType` and Makeronline `license` are integer codes with no published mapping.                                                                   | Those two sites show no licence; the page link carries it.             |
+| #   | Open point                                                                                                                                                                                                                                                                                  | Fallback if it turns out otherwise                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| U1  | Thingiverse: the "App Token" shown on a user's own app (`thingiverse.com/apps/create`) works as `Authorization: Bearer`. The docs only describe the OAuth flow.                                                                                                                             | The settings text asks for an OAuth access token instead.              |
+| U2  | Thingiverse: `direct_url` on `cdn.thingiverse.com` downloads without the token.                                                                                                                                                                                                             | Download `download_url` with the bearer header (Chunk 7, step 5).      |
+| U3  | Thingiverse: live search hits carry every `thing_schema` field.                                                                                                                                                                                                                             | Every field except `id` and `name` is optional in the response struct. |
+| U4  | MyMiniFactory: a `licenses[]` entry of type `store` marks a paid model.                                                                                                                                                                                                                     | `free` stays `true` for every result.                                  |
+| U5  | Cults3D: `creationsSearchBatch` accepts `offset`.                                                                                                                                                                                                                                           | One page only: `has_more` is `false`.                                  |
+| U6  | Printables: `fileType: stl` also fetches the 3MF/STEP/OBJ entries of `stls`. **Resolved (Wave 1 gate, 2026-12-03):** yes for `.3mf` — model 1779532, file 7412880 `helmet with visor.3mf` returned `ok: true` and a `files.printables.com/…/helmet-with-visor.3mf` link (200, no redirect). | Map the file extension to the enum value the API names in its error.   |
+| U7  | Nexprint `licenseType` and Makeronline `license` are integer codes with no published mapping.                                                                                                                                                                                               | Those two sites show no licence; the page link carries it.             |
 
 ---
 
@@ -646,7 +646,7 @@ function that takes the HTTP client (Chunk 1, step 7); its existing functions be
 
 #### Wave 1 (sequential) — Backend contract
 
-- [ ] Chunk 1: Service core, Printables provider, configuration fields, Tauri commands
+- [x] Chunk 1: Service core, Printables provider, configuration fields, Tauri commands
 
 #### Wave 2 (parallel) — First providers and frontend API
 
@@ -703,7 +703,7 @@ A failure goes back to the chunk that owns the file. The next wave starts only w
 
 ### Chunk 1: Service core, Printables provider, configuration fields, Tauri commands
 
-**Status:** Not Started
+**Status:** Complete (0947bf69; Wave 1 gate passed 2026-12-03)
 **Wave:** 1
 **Estimated Context:** ~90k tokens
 **Complexity:** High
@@ -891,6 +891,7 @@ Files to create/modify:
         the first `messages` entry. Result: `RemoteFile { name, url: link }`.
      4. Open point U6: confirm on a model whose `stls` holds a `.3mf` that `fileType: stl` returns its
         link. Record the answer in the plan; adjust the enum value only if the API says so.
+        **Answer:** it does (see U6 in "Not confirmed yet"); the enum value stays `stl`.
 
 7. **Download helper with a caller-supplied client** (`service/src/download_file_service.rs`)
    - **Test first** (this changes how every existing download is fetched): add Wiremock tests for
@@ -947,11 +948,20 @@ the real API, asserts a non-empty page, and resolves the files of its first `dir
 
 #### Verification
 
-- [ ] `cargo test -p service model_search`, `cargo test -p service configuration` and `cargo test -p service download_file` pass.
-- [ ] End to end against the real site: `cargo test -p service -- --ignored live_printables` passes.
-- [ ] The full check from "Rules for every chunk" is clean.
-- [ ] The desktop app starts with a scratch profile (`mise exec -- pnpm tauri dev`); a file import and a slicer deep-link download (the path through the edited download helper) still work.
-- [ ] R3 check, once, by hand (it needs a display the tester can click): open "Browse models", open that window's devtools and run `window.__TAURI_INTERNALS__?.invoke("get_configuration")`. It must be undefined or reject. If it returns the configuration, stop and report.
+- [x] `cargo test -p service model_search`, `cargo test -p service configuration` and `cargo test -p service download_file` pass.
+- [x] End to end against the real site: `cargo test -p service -- --ignored live_printables` passes.
+- [x] The full check from "Rules for every chunk" is clean.
+- [x] The desktop app starts with a scratch profile (`mise exec -- pnpm tauri dev`); a file import and a slicer deep-link download (the path through the edited download helper) still work.
+      Gate run: debug binary driven through WebKitWebDriver (`TAURI_WEBVIEW_AUTOMATION=true`). The file
+      import went through the `tauri://drag-drop` handler (the native file dialog cannot be clicked);
+      the `prusaslicer://open?file=<printables .3mf>` link reached the app as a second instance's argv,
+      was downloaded, imported and handed to a stub custom slicer. `download_search_result` for
+      Printables 3161 saved `3dbenchy.stl` at the API's `fileSize` (11285384 bytes) through
+      `DOWNLOAD_CLIENT`; files.printables.com answers 200 without a redirect.
+- [x] R3 check, once, by hand (it needs a display the tester can click): open "Browse models", open that window's devtools and run `window.__TAURI_INTERNALS__?.invoke("get_configuration")`. It must be undefined or reject. If it returns the configuration, stop and report.
+      Gate run via WebDriver in the "Browse models" window on printables.com: rejects with
+      `get_configuration not allowed. Plugin not found`; `get_model_search_sites`,
+      `search_model_site` and `download_search_result` reject the same way.
 
 > Verification MUST include at least one end-to-end check (not just unit tests).
 > The app must be in a working state after this chunk completes.
@@ -1949,7 +1959,7 @@ Files to create/modify:
    - U3, U4: compare a live search response with the structs; adjust optional fields and the `free` rule.
    - U5: with the Cults key, send the search with `offset: 20`. If the API rejects the argument,
      drop it from the document and return `has_more: false`.
-   - U6: Printables model whose `stls` holds a `.3mf`.
+   - U6: resolved at the Wave 1 gate (`.3mf` works with `fileType: stl`); nothing left to do.
    - U7: leave as is unless a mapping turned up.
 
 3. **Manual pass in the desktop app** (scratch profile, credentials entered in the settings card):
