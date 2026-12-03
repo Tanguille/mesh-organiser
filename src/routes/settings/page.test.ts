@@ -78,21 +78,43 @@ describe("settings model sites card", () => {
     render(Page);
   }
 
+  const siteKeys = [
+    "thingiverse_token",
+    "myminifactory_api_key",
+    "cults3d_username",
+    "cults3d_api_key",
+  ] as const;
+
+  function siteKeyValues(source = configuration) {
+    return Object.fromEntries(siteKeys.map((key) => [key, source[key]]));
+  }
+
   afterEach(() => {
     resetContainer();
-    configuration.thingiverse_token = configurationDefault().thingiverse_token;
+    Object.assign(configuration, siteKeyValues(configurationDefault()));
   });
 
-  it("stores what is typed into the Thingiverse field in configuration.thingiverse_token", async () => {
-    renderWithSections([SettingSection.ModelSites]);
-    const input = screen.getByLabelText(
-      "Thingiverse app token",
-    ) as HTMLInputElement;
+  it.each([
+    ["Thingiverse app token", "thingiverse_token"],
+    ["MyMiniFactory API key", "myminifactory_api_key"],
+    ["Cults3D username", "cults3d_username"],
+    ["Cults3D API key", "cults3d_api_key"],
+  ] as const)(
+    "stores what is typed into the %s field in configuration.%s only",
+    async (label, configKey) => {
+      renderWithSections([SettingSection.ModelSites]);
+      const before = siteKeyValues();
 
-    await fireEvent.input(input, { target: { value: "app-token-123" } });
+      await fireEvent.input(screen.getByLabelText(label), {
+        target: { value: "typed-value-123" },
+      });
 
-    expect(configuration.thingiverse_token).toBe("app-token-123");
-  });
+      expect(siteKeyValues()).toEqual({
+        ...before,
+        [configKey]: "typed-value-123",
+      });
+    },
+  );
 
   it("is absent when the settings api's sections do not include ModelSites", () => {
     renderWithSections([SettingSection.Behaviour]);

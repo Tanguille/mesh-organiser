@@ -3,7 +3,9 @@
  * Behaviour tests for the model site search: a search runs only on submit,
  * once per enabled site; a card imports its primary source or opens the page
  * in the built-in browser, and never opens a non-https URL; a failed site and a
- * site without its API key show it on their chip.
+ * site without its API key show it on their chip; "Free only" hides paid cards,
+ * "Load more" asks for the next page, and a search with every site disabled
+ * says so.
  */
 
 import {
@@ -201,4 +203,48 @@ it("disables the chip of a site that needs an API key", async () => {
 
   expect(chip.disabled).toBe(true);
   expect(chip.textContent).toContain("needs API key");
+});
+
+it("hides a paid-only card when Free only is ticked", async () => {
+  const api = fakeApi(
+    [siteInfo("A")],
+    onePage([result("A", "1"), result("A", "2", { free: false })]),
+  );
+  await renderAndSearch(api);
+  await screen.findByText("Model 2");
+
+  await fireEvent.click(screen.getByRole("checkbox", { name: "Free only" }));
+
+  await waitFor(() => expect(screen.queryByText("Model 2")).toBeNull());
+  expect(screen.queryByText("Model 1")).not.toBeNull();
+});
+
+it("asks for page 2 when Load more is clicked", async () => {
+  const api = fakeApi([siteInfo("A")], () =>
+    Promise.resolve({
+      results: [result("A", "1")],
+      total: null,
+      has_more: true,
+    }),
+  );
+  await renderAndSearch(api);
+
+  await fireEvent.click(
+    await screen.findByRole("button", { name: "Load more" }),
+  );
+
+  await waitFor(() =>
+    expect(api.search).toHaveBeenLastCalledWith("A", "benchy", 2),
+  );
+  expect(api.search).toHaveBeenCalledTimes(2);
+});
+
+it("says no sites are enabled, not that there are no results, when every site is disabled", async () => {
+  configuration.model_search_disabled_sites = ["A"];
+  const api = fakeApi([siteInfo("A")]);
+
+  await renderAndSearch(api);
+
+  expect(await screen.findByText("No sites enabled")).toBeTruthy();
+  expect(screen.queryByText("No results")).toBeNull();
 });

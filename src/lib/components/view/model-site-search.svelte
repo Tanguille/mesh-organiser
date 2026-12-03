@@ -216,7 +216,11 @@
         </div>
       {:else if allSettled}
         <div class="h-40">
-          <EmptyState>No results</EmptyState>
+          <EmptyState
+            >{enabled.length > 0
+              ? "No results"
+              : "No sites enabled"}</EmptyState
+          >
         </div>
       {/if}
 
