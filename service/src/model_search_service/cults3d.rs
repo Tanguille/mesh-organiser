@@ -239,12 +239,16 @@ mod tests {
         );
     }
 
+    // A named constant instead of a literal, so a typo cannot read a different variable.
+    const USERNAME_VARIABLE: &str = "CULTS3D_USERNAME";
+    const API_KEY_VARIABLE: &str = "CULTS3D_API_KEY";
+
     #[tokio::test]
     #[ignore = "live: calls cults3d.com, needs CULTS3D_USERNAME and CULTS3D_API_KEY"]
     async fn live_cults3d_search() {
         let (Ok(username), Ok(api_key)) = (
-            std::env::var("CULTS3D_USERNAME"),
-            std::env::var("CULTS3D_API_KEY"),
+            std::env::var(USERNAME_VARIABLE),
+            std::env::var(API_KEY_VARIABLE),
         ) else {
             println!("CULTS3D_USERNAME or CULTS3D_API_KEY is not set; skipping");
             return;

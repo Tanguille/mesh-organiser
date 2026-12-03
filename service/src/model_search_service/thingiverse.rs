@@ -267,10 +267,13 @@ mod tests {
         assert!(result.is_err());
     }
 
+    // A named constant instead of a literal, so a typo cannot read a different variable.
+    const TOKEN_VARIABLE: &str = "THINGIVERSE_TOKEN";
+
     #[tokio::test]
     #[ignore = "live: calls api.thingiverse.com, needs THINGIVERSE_TOKEN"]
     async fn live_thingiverse_search_and_files() {
-        let Ok(token) = std::env::var("THINGIVERSE_TOKEN") else {
+        let Ok(token) = std::env::var(TOKEN_VARIABLE) else {
             println!("THINGIVERSE_TOKEN is not set; skipping");
             return;
         };

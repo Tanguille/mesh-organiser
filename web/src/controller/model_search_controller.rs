@@ -255,7 +255,7 @@ mod tests {
             .iter()
             .find(|site| site["site"] == "Thingiverse")
             .unwrap();
-        assert_eq!(thingiverse["usable"], true);
+        assert_eq!(thingiverse["usable"], serde_json::Value::Bool(true));
         assert!(!body.contains(&token));
     }
 

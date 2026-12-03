@@ -365,7 +365,7 @@ async fn download_into(
 ) -> Result<PathBuf, ServiceError> {
     let temp_dir = export_service::get_temp_dir("download");
     let directory = temp_dir.join(directory_name(title));
-    fs::create_dir(&directory)?;
+    fs::create_dir_all(&directory)?;
 
     let results = run_bounded(files, MAX_CONCURRENT_DOWNLOADS, |file| {
         let client = client.clone();

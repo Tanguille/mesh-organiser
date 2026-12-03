@@ -250,10 +250,13 @@ mod tests {
         assert!(!text.contains("key-1"), "{text}");
     }
 
+    // A named constant instead of a literal, so a typo cannot read a different variable.
+    const API_KEY_VARIABLE: &str = "MYMINIFACTORY_API_KEY";
+
     #[tokio::test]
     #[ignore = "live: calls www.myminifactory.com, needs MYMINIFACTORY_API_KEY"]
     async fn live_myminifactory_search() {
-        let Ok(api_key) = std::env::var("MYMINIFACTORY_API_KEY") else {
+        let Ok(api_key) = std::env::var(API_KEY_VARIABLE) else {
             println!("MYMINIFACTORY_API_KEY is not set; skipping");
             return;
         };
