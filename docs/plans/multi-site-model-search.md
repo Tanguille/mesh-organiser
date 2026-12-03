@@ -655,9 +655,9 @@ function that takes the HTTP client (Chunk 1, step 7); its existing functions be
 
 #### Wave 3 (parallel) — Vendor-site providers and user interface
 
-- [ ] Chunk 4: Creality Cloud, Nexprint, Makeronline and VoxelShare providers (depends on Chunk 2)
-- [ ] Chunk 5: Search UI on the import page (depends on Chunk 3)
-- [ ] Chunk 6: Credential settings card (depends on Chunk 3)
+- [x] Chunk 4: Creality Cloud, Nexprint, Makeronline and VoxelShare providers (depends on Chunk 2)
+- [x] Chunk 5: Search UI on the import page (depends on Chunk 3)
+- [x] Chunk 6: Credential settings card (depends on Chunk 3)
 
 #### Wave 4 (sequential) — Credentialed providers
 
@@ -1253,7 +1253,7 @@ After completing this chunk, use `/clear` and paste:
 
 ### Chunk 4: Creality Cloud, Nexprint, Makeronline and VoxelShare providers
 
-**Status:** Not Started
+**Status:** Complete (4aec6794; Wave 3 gate passed 2026-12-03)
 **Wave:** 3
 **Estimated Context:** ~80k tokens
 **Complexity:** Medium
@@ -1350,9 +1350,9 @@ login, so all four are search-only.
 
 #### Verification
 
-- [ ] `cargo test -p service model_search` passes.
-- [ ] End to end against the real sites: `cargo test -p service model_search -- --ignored` passes (every live test so far; all of them are keyless).
-- [ ] `cargo clippy --workspace --all-targets` and `cargo fmt --all -- --check` are clean.
+- [x] `cargo test -p service model_search` passes.
+- [x] End to end against the real sites: `cargo test -p service model_search -- --ignored` passes (every live test so far; all of them are keyless).
+- [x] `cargo clippy --workspace --all-targets` and `cargo fmt --all -- --check` are clean.
 
 > Verification MUST include at least one end-to-end check (not just unit tests).
 > The app must be in a working state after this chunk completes.
@@ -1386,7 +1386,7 @@ After completing this chunk, use `/clear` and paste:
 
 ### Chunk 5: Search UI on the import page
 
-**Status:** Not Started
+**Status:** Complete (f92cefb9, 3ccafa66; Wave 3 gate passed 2026-12-03)
 **Wave:** 3
 **Estimated Context:** ~90k tokens
 **Complexity:** High
@@ -1506,12 +1506,13 @@ Files to create/modify:
 
 #### Verification
 
-- [ ] `mise exec -- pnpm exec vitest run src/lib/model_search.svelte.test.ts src/lib/components/view/model-site-search.test.ts src/routes/import/page.test.ts` passes.
+- [x] `mise exec -- pnpm exec vitest run src/lib/model_search.svelte.test.ts src/lib/components/view/model-site-search.test.ts src/routes/import/page.test.ts` passes.
 - [ ] `svelte-autofixer` is clean on the `.svelte` and `.svelte.ts` files; `check` and `lint` show no error in this chunk's files.
-- [ ] End to end (wave gate) in the desktop app, scratch profile: search "benchy"; the Printables and MakerWorld chips show counts while results from the first site are already on screen.
-- [ ] End to end (wave gate): "Import" on a Printables result creates a group named after the model (dashes and underscores as spaces), its models carry the Printables page as link and the result's tags as labels; "Import another model" returns to the same result list.
-- [ ] End to end (wave gate): "Open page" on a MakerWorld result opens the built-in browser on that model.
-- [ ] Keyboard only (wave gate): Tab reaches the search box, every chip, every card action; Enter submits.
+      `check` and `lint` are clean; `svelte-autofixer` needs a manual run (the Svelte MCP was unavailable).
+- [x] End to end (wave gate) in the desktop app, scratch profile: search "benchy"; the Printables and MakerWorld chips show counts while results from the first site are already on screen.
+- [x] End to end (wave gate): "Import" on a Printables result creates a group named after the model (dashes and underscores as spaces), its models carry the Printables page as link and the result's tags as labels; "Import another model" returns to the same result list.
+- [x] End to end (wave gate): "Open page" on a MakerWorld result opens the built-in browser on that model.
+- [x] Keyboard only (wave gate): Tab reaches the search box, every chip, every card action; Enter submits.
 
 > Verification MUST include at least one end-to-end check (not just unit tests).
 > The app must be in a working state after this chunk completes.
@@ -1548,7 +1549,7 @@ After completing this chunk, use `/clear` and paste:
 
 ### Chunk 6: Credential settings card
 
-**Status:** Not Started
+**Status:** Complete (feb6679e; Wave 3 gate passed 2026-12-03)
 **Wave:** 3
 **Estimated Context:** ~30k tokens
 **Complexity:** Low
@@ -1594,7 +1595,8 @@ Files to modify:
 #### Verification
 
 - [ ] `mise exec -- pnpm exec vitest run src/routes/settings/page.test.ts` passes; `svelte-autofixer` is clean; `check` and `lint` show no error in this chunk's files.
-- [ ] End to end (wave gate) in the desktop app, scratch profile: enter a token, restart the app, the field still holds it and `settings.json` contains it.
+      `svelte-autofixer` needs a manual run (the Svelte MCP was unavailable); the rest passed.
+- [x] End to end (wave gate) in the desktop app, scratch profile: enter a token, restart the app, the field still holds it and `settings.json` contains it.
 
 > Verification MUST include at least one end-to-end check (not just unit tests).
 > The app must be in a working state after this chunk completes.
