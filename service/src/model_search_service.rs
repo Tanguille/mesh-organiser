@@ -23,11 +23,14 @@ use crate::{
 };
 
 mod crealitycloud;
+mod cults3d;
 mod makeronline;
 mod makerworld;
+mod myminifactory;
 mod nexprint;
 mod printables;
 mod sketchfab;
+mod thingiverse;
 mod voxelshare;
 
 /// The site order: the order of the site chips and of a merged card's sources.
@@ -37,6 +40,9 @@ mod voxelshare;
 pub enum ModelSite {
     Printables,
     MakerWorld,
+    Thingiverse,
+    MyMiniFactory,
+    Cults3d,
     CrealityCloud,
     Nexprint,
     Makeronline,
@@ -125,6 +131,9 @@ impl ModelSite {
         match self {
             Self::Printables => "Printables",
             Self::MakerWorld => "MakerWorld",
+            Self::Thingiverse => "Thingiverse",
+            Self::MyMiniFactory => "MyMiniFactory",
+            Self::Cults3d => "Cults3D",
             Self::CrealityCloud => "Creality Cloud",
             Self::Nexprint => "Nexprint",
             Self::Makeronline => "Makeronline",
@@ -138,6 +147,9 @@ impl ModelSite {
         match self {
             Self::Printables => "https://www.printables.com/",
             Self::MakerWorld => "https://makerworld.com/",
+            Self::Thingiverse => "https://www.thingiverse.com/",
+            Self::MyMiniFactory => "https://www.myminifactory.com/",
+            Self::Cults3d => "https://cults3d.com/",
             Self::CrealityCloud => "https://www.crealitycloud.com/",
             Self::Nexprint => "https://www.nexprint.com/",
             Self::Makeronline => "https://www.makeronline.com/",
@@ -149,6 +161,11 @@ impl ModelSite {
     #[must_use]
     pub const fn credential_url(self) -> Option<&'static str> {
         match self {
+            Self::Thingiverse => Some("https://www.thingiverse.com/apps/create"),
+            Self::MyMiniFactory => {
+                Some("https://www.myminifactory.com/settings/developer/application")
+            }
+            Self::Cults3d => Some("https://cults3d.com/en/api/keys"),
             Self::Printables
             | Self::MakerWorld
             | Self::CrealityCloud
@@ -162,8 +179,10 @@ impl ModelSite {
     #[must_use]
     pub const fn direct_import(self) -> bool {
         match self {
-            Self::Printables => true,
+            Self::Printables | Self::Thingiverse => true,
             Self::MakerWorld
+            | Self::MyMiniFactory
+            | Self::Cults3d
             | Self::CrealityCloud
             | Self::Nexprint
             | Self::Makeronline
@@ -174,8 +193,13 @@ impl ModelSite {
 }
 
 /// `false` when `site` needs a credential that `configuration` does not hold.
-const fn usable(site: ModelSite, _configuration: &Configuration) -> bool {
+fn usable(site: ModelSite, configuration: &Configuration) -> bool {
     match site {
+        ModelSite::Thingiverse => is_set(&configuration.thingiverse_token),
+        ModelSite::MyMiniFactory => is_set(&configuration.myminifactory_api_key),
+        ModelSite::Cults3d => {
+            is_set(&configuration.cults3d_username) && is_set(&configuration.cults3d_api_key)
+        }
         ModelSite::Printables
         | ModelSite::MakerWorld
         | ModelSite::CrealityCloud
@@ -184,6 +208,10 @@ const fn usable(site: ModelSite, _configuration: &Configuration) -> bool {
         | ModelSite::VoxelShare
         | ModelSite::Sketchfab => true,
     }
+}
+
+fn is_set(credential: &str) -> bool {
+    !credential.trim().is_empty()
 }
 
 /// Every site, in site order.
@@ -223,6 +251,34 @@ pub async fn search(
         ModelSite::MakerWorld => {
             makerworld::search(crate::makerworld_service::API_BASE, text, page).await
         }
+        ModelSite::Thingiverse => {
+            thingiverse::search(
+                thingiverse::API_BASE,
+                text,
+                page,
+                &configuration.thingiverse_token,
+            )
+            .await
+        }
+        ModelSite::MyMiniFactory => {
+            myminifactory::search(
+                myminifactory::API_BASE,
+                text,
+                page,
+                &configuration.myminifactory_api_key,
+            )
+            .await
+        }
+        ModelSite::Cults3d => {
+            cults3d::search(
+                cults3d::API_BASE,
+                text,
+                page,
+                &configuration.cults3d_username,
+                &configuration.cults3d_api_key,
+            )
+            .await
+        }
         ModelSite::CrealityCloud => {
             crealitycloud::search(crealitycloud::API_BASE, text, page).await
         }
@@ -239,14 +295,20 @@ pub async fn download(
     site: ModelSite,
     id: &str,
     title: &str,
-    _configuration: &Configuration,
+    configuration: &Configuration,
 ) -> Result<DownloadResult, ServiceError> {
     let (files, allowed_hosts) = match site {
         ModelSite::Printables => (
             printables::files(printables::API_BASE, id).await?,
             printables::DOWNLOAD_HOSTS,
         ),
+        ModelSite::Thingiverse => (
+            thingiverse::files(thingiverse::API_BASE, id, &configuration.thingiverse_token).await?,
+            thingiverse::DOWNLOAD_HOSTS,
+        ),
         ModelSite::MakerWorld
+        | ModelSite::MyMiniFactory
+        | ModelSite::Cults3d
         | ModelSite::CrealityCloud
         | ModelSite::Nexprint
         | ModelSite::Makeronline
@@ -372,6 +434,7 @@ fn has_allowed_host(url: &Url, allowed_hosts: &[&str]) -> bool {
 /// Whether `url` is `https` on any direct-import site's download host.
 fn is_download_host(url: &Url) -> bool {
     has_allowed_host(url, printables::DOWNLOAD_HOSTS)
+        || has_allowed_host(url, thingiverse::DOWNLOAD_HOSTS)
 }
 
 /// A stopped redirect leaves a `3xx` response, which the download helper reports as a failure.
@@ -646,12 +709,18 @@ mod tests {
     }
 
     #[test]
-    fn is_download_host_accepts_only_https_printables_files() {
+    fn is_download_host_accepts_only_https_files_of_direct_import_sites() {
         assert!(super::is_download_host(
             &reqwest::Url::parse("https://files.printables.com/x").unwrap()
         ));
+        assert!(super::is_download_host(
+            &reqwest::Url::parse("https://cdn.thingiverse.com/x").unwrap()
+        ));
         assert!(!super::is_download_host(
             &reqwest::Url::parse("http://files.printables.com/x").unwrap()
+        ));
+        assert!(!super::is_download_host(
+            &reqwest::Url::parse("http://cdn.thingiverse.com/x").unwrap()
         ));
         assert!(!super::is_download_host(
             &reqwest::Url::parse("https://example.com/x").unwrap()
@@ -807,6 +876,9 @@ mod tests {
             vec![
                 super::ModelSite::Printables,
                 super::ModelSite::MakerWorld,
+                super::ModelSite::Thingiverse,
+                super::ModelSite::MyMiniFactory,
+                super::ModelSite::Cults3d,
                 super::ModelSite::CrealityCloud,
                 super::ModelSite::Nexprint,
                 super::ModelSite::Makeronline,
@@ -824,7 +896,45 @@ mod tests {
         assert_eq!(makerworld.credential_url, None);
         assert!(makerworld.usable);
         assert!(!makerworld.direct_import);
-        let vendor_sites: Vec<(&str, &str)> = sites[2..6]
+        let credentialed_sites: Vec<(&str, &str, Option<&str>, bool, bool)> = sites[2..5]
+            .iter()
+            .map(|info| {
+                (
+                    info.name,
+                    info.home_url,
+                    info.credential_url,
+                    info.usable,
+                    info.direct_import,
+                )
+            })
+            .collect();
+        assert_eq!(
+            credentialed_sites,
+            vec![
+                (
+                    "Thingiverse",
+                    "https://www.thingiverse.com/",
+                    Some("https://www.thingiverse.com/apps/create"),
+                    false,
+                    true,
+                ),
+                (
+                    "MyMiniFactory",
+                    "https://www.myminifactory.com/",
+                    Some("https://www.myminifactory.com/settings/developer/application"),
+                    false,
+                    false,
+                ),
+                (
+                    "Cults3D",
+                    "https://cults3d.com/",
+                    Some("https://cults3d.com/en/api/keys"),
+                    false,
+                    false,
+                ),
+            ]
+        );
+        let vendor_sites: Vec<(&str, &str)> = sites[5..9]
             .iter()
             .map(|info| (info.name, info.home_url))
             .collect();
@@ -837,17 +947,114 @@ mod tests {
                 ("VoxelShare", "https://www.voxelshare.com/"),
             ]
         );
-        for info in &sites[2..6] {
+        for info in &sites[5..9] {
             assert_eq!(info.credential_url, None, "{}", info.name);
             assert!(info.usable, "{}", info.name);
             assert!(!info.direct_import, "{}", info.name);
         }
-        let sketchfab = &sites[6];
+        let sketchfab = &sites[9];
         assert_eq!(sketchfab.name, "Sketchfab");
         assert_eq!(sketchfab.home_url, "https://sketchfab.com/");
         assert_eq!(sketchfab.credential_url, None);
         assert!(sketchfab.usable);
         assert!(!sketchfab.direct_import);
+    }
+
+    /// Whether `site` is usable under `configuration`.
+    fn is_usable(configuration: &crate::Configuration, site: super::ModelSite) -> bool {
+        super::sites(configuration)
+            .into_iter()
+            .find(|info| info.site == site)
+            .unwrap()
+            .usable
+    }
+
+    #[test]
+    fn sites_cults3d_needs_both_the_username_and_the_api_key() {
+        let mut configuration = crate::Configuration {
+            cults3d_api_key: String::from("key-1"),
+            ..crate::Configuration::default()
+        };
+        assert!(!is_usable(&configuration, super::ModelSite::Cults3d));
+
+        configuration.cults3d_username = String::from("   ");
+        assert!(!is_usable(&configuration, super::ModelSite::Cults3d));
+
+        configuration.cults3d_username = String::from("nick-1");
+        assert!(is_usable(&configuration, super::ModelSite::Cults3d));
+    }
+
+    #[test]
+    fn sites_thingiverse_and_myminifactory_are_usable_once_their_credential_is_set() {
+        let mut configuration = crate::Configuration {
+            thingiverse_token: String::from(" \t"),
+            myminifactory_api_key: String::from(" "),
+            ..crate::Configuration::default()
+        };
+        assert!(!is_usable(&configuration, super::ModelSite::Thingiverse));
+        assert!(!is_usable(&configuration, super::ModelSite::MyMiniFactory));
+
+        configuration.thingiverse_token = String::from("token-1");
+        configuration.myminifactory_api_key = String::from("key-1");
+        assert!(is_usable(&configuration, super::ModelSite::Thingiverse));
+        assert!(is_usable(&configuration, super::ModelSite::MyMiniFactory));
+    }
+
+    #[tokio::test]
+    async fn search_thingiverse_without_a_token_needs_an_api_key() {
+        // `search` has no injectable base URL; returning before the first `await` is what keeps
+        // it off the network.
+        for token in ["", "   "] {
+            let configuration = crate::Configuration {
+                thingiverse_token: String::from(token),
+                ..crate::Configuration::default()
+            };
+
+            let result =
+                super::search(super::ModelSite::Thingiverse, "benchy", 1, &configuration).await;
+
+            let message = internal_error(result);
+            assert!(message.contains("needs an API key"), "{token:?}: {message}");
+        }
+    }
+
+    #[tokio::test]
+    async fn download_myminifactory_and_cults3d_are_refused_before_any_request() {
+        for site in [super::ModelSite::MyMiniFactory, super::ModelSite::Cults3d] {
+            let result =
+                super::download(site, "1", "Benchy", &crate::Configuration::default()).await;
+
+            let message = internal_error(result);
+            assert!(
+                message.contains("cannot be downloaded by the app"),
+                "{site}: {message}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "live: calls api.thingiverse.com, www.myminifactory.com and cults3d.com"]
+    async fn live_rejected_credentials() {
+        let configuration = crate::Configuration {
+            thingiverse_token: String::from("invalid"),
+            myminifactory_api_key: String::from("invalid"),
+            cults3d_username: String::from("invalid"),
+            cults3d_api_key: String::from("invalid"),
+            ..crate::Configuration::default()
+        };
+
+        for site in [
+            super::ModelSite::Thingiverse,
+            super::ModelSite::MyMiniFactory,
+            super::ModelSite::Cults3d,
+        ] {
+            let result = super::search(site, "benchy", 1, &configuration).await;
+
+            assert_eq!(
+                internal_error(result),
+                format!("{} rejected the credentials", site.name())
+            );
+        }
     }
 
     /// Parses `json` as an envelope around a list of numbers and unwraps it for Creality Cloud.
