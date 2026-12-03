@@ -4,17 +4,22 @@
  * must re-enable both desktop buttons; the error itself still escapes to the
  * layout's unhandled-rejection toast. A finished import with no models, or
  * whose groups fail to load, shows a message instead of spinning forever.
+ * While idle, the model site search sits above the import cards when its api
+ * is registered, and an active search replaces the cards with its results.
  */
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getContainer, resetContainer } from "#lib/api/dependency_injection";
 import { IGroupApi } from "#lib/api/shared/group_api";
+import { IModelSearchApi } from "#lib/api/shared/model_search_api";
 import {
   ImportStatus,
   ITauriImportApi,
 } from "#lib/api/shared/tauri_import_api";
+import { configuration } from "#lib/configuration.svelte";
 import { importState, resetImportState } from "#lib/import.svelte";
+import { clearSearch, modelSearch } from "#lib/model_search.svelte";
 import Page from "./+page.svelte";
 
 vi.hoisted(() => {
@@ -129,4 +134,88 @@ describe("import +page", () => {
       }
     },
   );
+
+  describe("model site search", () => {
+    const site = {
+      site: "A",
+      name: "Site A",
+      home_url: "https://a.example",
+      credential_url: null,
+      usable: true,
+      direct_import: true,
+    };
+    const searchResult = {
+      site: "A",
+      id: "1",
+      title: "Searched Benchy",
+      author: "maker",
+      thumbnail_url: null,
+      page_url: "https://a.example/1",
+      license: null,
+      free: true,
+      tags: [],
+      direct_import: true,
+    };
+
+    function registerApis(withModelSearch: boolean) {
+      const container = getContainer();
+      container.addSingleton(IGroupApi, {});
+      container.addSingleton(ITauriImportApi, {
+        openFilesForImporting: vi.fn(),
+        openFolderForImporting: vi.fn(),
+      });
+      if (withModelSearch) {
+        container.addSingleton(IModelSearchApi, {
+          getSites: vi.fn().mockResolvedValue([site]),
+          search: vi.fn().mockResolvedValue({
+            results: [searchResult],
+            total: 1,
+            has_more: false,
+          }),
+          importResult: vi.fn(),
+        });
+      }
+    }
+
+    beforeEach(() => {
+      configuration.model_search_disabled_sites = [];
+    });
+
+    afterEach(() => {
+      clearSearch();
+      modelSearch.sites = [];
+    });
+
+    it("shows the search box above the import cards while idle", async () => {
+      registerApis(true);
+
+      render(Page);
+
+      expect(await screen.findByLabelText("Search model sites")).toBeTruthy();
+      expect(importButton("Import File")).toBeTruthy();
+    });
+
+    it("replaces the import cards with the results during a search", async () => {
+      registerApis(true);
+      render(Page);
+      await screen.findByRole("button", { name: /Site A/ });
+
+      await fireEvent.input(screen.getByLabelText("Search model sites"), {
+        target: { value: "benchy" },
+      });
+      await fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+      expect(await screen.findByText("Searched Benchy")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Import File" })).toBeNull();
+    });
+
+    it("shows no search box without a model search api", () => {
+      registerApis(false);
+
+      render(Page);
+
+      expect(screen.queryByLabelText("Search model sites")).toBeNull();
+      expect(importButton("Import File")).toBeTruthy();
+    });
+  });
 });
