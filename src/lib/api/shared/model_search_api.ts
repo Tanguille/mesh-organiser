@@ -112,15 +112,20 @@ export function mergeSearchResults(
     }
   }
 
-  return cards.map((card) => {
-    const sources = card.sort(
-      (left, right) =>
-        siteRank(left.site, siteOrder) - siteRank(right.site, siteOrder),
-    );
+  return cards.map((card) =>
+    toCard(
+      card.sort(
+        (left, right) =>
+          siteRank(left.site, siteOrder) - siteRank(right.site, siteOrder),
+      ),
+    ),
+  );
+}
 
-    return {
-      primary: sources.find((source) => source.direct_import) ?? sources[0],
-      sources,
-    };
-  });
+/** Builds a card from a non-empty `sources` list; the primary is the first directly importable source, else the first. */
+export function toCard(sources: ModelSearchResult[]): MergedSearchResult {
+  return {
+    primary: sources.find((source) => source.direct_import) ?? sources[0],
+    sources,
+  };
 }

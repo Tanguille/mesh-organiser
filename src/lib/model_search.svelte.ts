@@ -1,5 +1,6 @@
 import {
   mergeSearchResults,
+  toCard,
   type IModelSearchApi,
   type MergedSearchResult,
   type ModelSearchResult,
@@ -191,11 +192,6 @@ export function visibleResults(): MergedSearchResult[] {
       return [];
     }
 
-    return [
-      {
-        primary: sources.find((source) => source.direct_import) ?? sources[0],
-        sources,
-      },
-    ];
+    return [toCard(sources)];
   });
 }
