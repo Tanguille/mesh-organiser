@@ -1,0 +1,714 @@
+//! Searches 3D model sites and downloads a result's files for import.
+//!
+//! The frontend calls [`search`] once per site, in parallel, so a slow or failing site never
+//! holds up the others. Each site lives in its own submodule.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::LazyLock,
+    time::Duration,
+};
+
+use reqwest::{Client, Url, redirect};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use strum::IntoEnumIterator as _;
+
+use crate::{
+    Configuration,
+    download_file_service::{self, DownloadResult},
+    export_service, import_service,
+    service_error::ServiceError,
+    util::{cleanse_evil_from_name, path_to_utf8, run_bounded},
+};
+
+mod printables;
+
+/// The site order: the order of the site chips and of a merged card's sources.
+#[derive(
+    Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, strum::Display, strum::EnumIter,
+)]
+pub enum ModelSite {
+    Printables,
+}
+
+#[derive(Serialize)]
+pub struct SiteInfo {
+    pub site: ModelSite,
+    /// Display name; [`ModelSite`]'s variant name is the id.
+    pub name: &'static str,
+    pub home_url: &'static str,
+    /// Where the user creates the credential; `None` when the site needs none.
+    pub credential_url: Option<&'static str>,
+    /// `false` when the site needs a credential that is not set.
+    pub usable: bool,
+    /// Whether the app can download a result itself; otherwise the result opens in the browser.
+    pub direct_import: bool,
+}
+
+#[derive(Serialize)]
+pub struct SearchResult {
+    pub site: ModelSite,
+    pub id: String,
+    pub title: String,
+    pub author: Option<String>,
+    /// `https` only.
+    pub thumbnail_url: Option<String>,
+    /// `https` only.
+    pub page_url: String,
+    pub license: Option<String>,
+    pub free: bool,
+    pub tags: Vec<String>,
+    pub direct_import: bool,
+}
+
+#[derive(Serialize)]
+pub struct SearchPage {
+    pub results: Vec<SearchResult>,
+    /// `None` when the site reports no total.
+    pub total: Option<u64>,
+    pub has_more: bool,
+}
+
+/// A file a site offers for a result.
+pub struct RemoteFile {
+    pub name: String,
+    pub url: String,
+}
+
+/// What the app asks a site for per page. A site with a fixed page size returns its own.
+pub const PAGE_SIZE: u32 = 20;
+/// The value `web_extensions_api.rs` uses for uploads.
+const MAX_CONCURRENT_DOWNLOADS: usize = 4;
+const MAX_REDIRECTS: usize = 5;
+const USER_AGENT: &str = concat!("mesh-organiser/", env!("CARGO_PKG_VERSION"));
+
+/// The client for site API calls. `None` when it can't be built; every call then fails.
+static CLIENT: LazyLock<Option<Client>> = LazyLock::new(|| {
+    Client::builder()
+        // The timeout is what keeps one hung site from holding its chip in "loading" forever.
+        .timeout(Duration::from_secs(10))
+        .user_agent(USER_AGENT)
+        .build()
+        .ok()
+});
+
+/// The client for file downloads, which may be large: no overall timeout, but a stalled transfer
+/// fails, and a redirect is only followed to a known download host.
+static DOWNLOAD_CLIENT: LazyLock<Option<Client>> = LazyLock::new(|| {
+    Client::builder()
+        .user_agent(USER_AGENT)
+        .connect_timeout(Duration::from_secs(10))
+        // A limit on silence between chunks, so a large file still finishes while a stalled one
+        // fails.
+        .read_timeout(Duration::from_secs(30))
+        .redirect(redirect::Policy::custom(follow_download_redirect))
+        .build()
+        .ok()
+});
+
+impl ModelSite {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Printables => "Printables",
+        }
+    }
+
+    #[must_use]
+    pub const fn home_url(self) -> &'static str {
+        match self {
+            Self::Printables => "https://www.printables.com/",
+        }
+    }
+
+    #[must_use]
+    pub const fn credential_url(self) -> Option<&'static str> {
+        match self {
+            Self::Printables => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn direct_import(self) -> bool {
+        match self {
+            Self::Printables => true,
+        }
+    }
+}
+
+/// `false` when `site` needs a credential that `configuration` does not hold.
+const fn usable(site: ModelSite, _configuration: &Configuration) -> bool {
+    match site {
+        ModelSite::Printables => true,
+    }
+}
+
+/// Every site, in site order.
+#[must_use]
+pub fn sites(configuration: &Configuration) -> Vec<SiteInfo> {
+    ModelSite::iter()
+        .map(|site| SiteInfo {
+            site,
+            name: site.name(),
+            home_url: site.home_url(),
+            credential_url: site.credential_url(),
+            usable: usable(site, configuration),
+            direct_import: site.direct_import(),
+        })
+        .collect()
+}
+
+/// One page of `site`'s results for `text`. `page` is 1-based.
+pub async fn search(
+    site: ModelSite,
+    text: &str,
+    page: u32,
+    configuration: &Configuration,
+) -> Result<SearchPage, ServiceError> {
+    if text.trim().is_empty() {
+        return Err(ServiceError::InternalError(String::from("Empty search")));
+    }
+    if !usable(site, configuration) {
+        return Err(ServiceError::InternalError(format!(
+            "{} needs an API key",
+            site.name()
+        )));
+    }
+
+    match site {
+        ModelSite::Printables => printables::search(printables::API_BASE, text, page).await,
+    }
+}
+
+/// Downloads every importable file of result `id` into a fresh directory named after `title`.
+pub async fn download(
+    site: ModelSite,
+    id: &str,
+    title: &str,
+    _configuration: &Configuration,
+) -> Result<DownloadResult, ServiceError> {
+    let (files, allowed_hosts) = match site {
+        ModelSite::Printables => (
+            printables::files(printables::API_BASE, id).await?,
+            printables::DOWNLOAD_HOSTS,
+        ),
+    };
+
+    download_files(files, allowed_hosts, title).await
+}
+
+/// Checks the files before any request, then downloads them with [`DOWNLOAD_CLIENT`].
+async fn download_files(
+    files: Vec<RemoteFile>,
+    allowed_hosts: &[&str],
+    title: &str,
+) -> Result<DownloadResult, ServiceError> {
+    // ponytail: archives are skipped, so a zip-only model imports nothing; unpack them here when a
+    // site that mostly ships zips gets direct import.
+    let files: Vec<RemoteFile> = files
+        .into_iter()
+        .filter(|file| import_service::is_supported_extension(Path::new(&file.name)))
+        .collect();
+    if files.is_empty() {
+        return Err(ServiceError::InternalError(String::from(
+            "No importable files",
+        )));
+    }
+    if !files
+        .iter()
+        .all(|file| is_allowed_download_url(&file.url, allowed_hosts))
+    {
+        return Err(ServiceError::InternalError(String::from(
+            "Unexpected download host",
+        )));
+    }
+
+    let directory = download_into(available(DOWNLOAD_CLIENT.as_ref())?, files, title).await?;
+
+    Ok(DownloadResult {
+        path: path_to_utf8(&directory)?.to_string(),
+        source_uri: None,
+    })
+}
+
+/// Downloads `files` into a new directory named after `title` and returns it. On any failure
+/// nothing is left behind, so a partial model is never imported.
+async fn download_into(
+    client: &Client,
+    files: Vec<RemoteFile>,
+    title: &str,
+) -> Result<PathBuf, ServiceError> {
+    let temp_dir = export_service::get_temp_dir("download");
+    let directory = temp_dir.join(directory_name(title));
+    fs::create_dir(&directory)?;
+
+    let results = run_bounded(files, MAX_CONCURRENT_DOWNLOADS, |file| {
+        let client = client.clone();
+        let directory = directory.clone();
+        async move { download_file(&client, file, &directory).await }
+    })
+    .await;
+    if let Some(error) = results.into_iter().find_map(Result::err) {
+        // The temp dir holds only this download; a leftover would be reaped later anyway.
+        let _ = fs::remove_dir_all(&temp_dir);
+
+        return Err(error);
+    }
+
+    Ok(directory)
+}
+
+/// Downloads one file into `directory` under an importable name.
+///
+/// The download helper names the file from the response (Content-Disposition, else the last URL
+/// segment), which can lack the extension `file.name` has; the directory import would then skip
+/// it without an error.
+async fn download_file(
+    client: &Client,
+    file: RemoteFile,
+    directory: &Path,
+) -> Result<(), ServiceError> {
+    let saved =
+        download_file_service::download_file_with_client(client, &file.url, directory).await?;
+    let saved = PathBuf::from(saved.path);
+    if !import_service::is_supported_extension(&saved) {
+        let renamed =
+            export_service::ensure_unique_file(directory, &cleanse_evil_from_name(&file.name));
+        fs::rename(&saved, renamed)?;
+    }
+
+    Ok(())
+}
+
+/// The first 100 characters of the cleansed title, or `"model"`. The character cut keeps the name
+/// under the 255-byte file-name limit; the import turns it into the group name.
+fn directory_name(title: &str) -> String {
+    let name: String = cleanse_evil_from_name(title).chars().take(100).collect();
+    let name = name.trim();
+    if name.is_empty() {
+        return String::from("model");
+    }
+
+    name.to_string()
+}
+
+/// Whether `url` is `https` on one of `allowed_hosts`.
+fn is_allowed_download_url(url: &str, allowed_hosts: &[&str]) -> bool {
+    Url::parse(url).is_ok_and(|url| has_allowed_host(&url, allowed_hosts))
+}
+
+fn has_allowed_host(url: &Url, allowed_hosts: &[&str]) -> bool {
+    url.scheme() == "https"
+        && url
+            .host_str()
+            .is_some_and(|host| allowed_hosts.contains(&host))
+}
+
+/// Whether `url` is `https` on any direct-import site's download host.
+fn is_download_host(url: &Url) -> bool {
+    has_allowed_host(url, printables::DOWNLOAD_HOSTS)
+}
+
+/// A stopped redirect leaves a `3xx` response, which the download helper reports as a failure.
+fn follow_download_redirect(attempt: redirect::Attempt) -> redirect::Action {
+    // `previous` includes the first request, so this allows `MAX_REDIRECTS` redirects.
+    if attempt.previous().len() <= MAX_REDIRECTS && is_download_host(attempt.url()) {
+        attempt.follow()
+    } else {
+        attempt.stop()
+    }
+}
+
+fn client() -> Result<&'static Client, ServiceError> {
+    available(CLIENT.as_ref())
+}
+
+fn available(client: Option<&'static Client>) -> Result<&'static Client, ServiceError> {
+    client.ok_or_else(|| ServiceError::InternalError(String::from("HTTP client unavailable")))
+}
+
+/// Sends `request` for `site` and parses the JSON answer.
+async fn send_json<T: DeserializeOwned>(
+    site: ModelSite,
+    request: reqwest::RequestBuilder,
+) -> Result<T, ServiceError> {
+    let response = request.send().await.map_err(without_url)?;
+    if rejects_credentials(site, response.status()) {
+        return Err(ServiceError::InternalError(format!(
+            "{} rejected the credentials",
+            site.name()
+        )));
+    }
+
+    response
+        .error_for_status()
+        .map_err(without_url)?
+        .json()
+        .await
+        .map_err(without_url)
+}
+
+/// On a keyless site a `403` is a block, not a credential problem.
+fn rejects_credentials(site: ModelSite, status: reqwest::StatusCode) -> bool {
+    site.credential_url().is_some()
+        && matches!(
+            status,
+            reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN
+        )
+}
+
+/// `without_url` because a key can sit in the query string and `reqwest::Error` prints the URL.
+fn without_url(error: reqwest::Error) -> ServiceError {
+    ServiceError::DownloadError(error.without_url())
+}
+
+/// `value` when it is an `https` URL. Used for every URL that comes out of a site's response.
+fn https_url(value: &str) -> Option<String> {
+    Url::parse(value)
+        .ok()
+        .filter(|url| url.scheme() == "https")
+        .map(String::from)
+}
+
+/// Parses a result id, so only digits ever reach an API path or body.
+fn numeric_id(id: &str) -> Result<u64, ServiceError> {
+    id.parse()
+        .map_err(|_| ServiceError::InternalError(String::from("Invalid model id")))
+}
+
+/// The 0-based offset of 1-based `page`; page 0 is treated as page 1.
+const fn offset(page: u32) -> u32 {
+    page.saturating_sub(1).saturating_mul(PAGE_SIZE)
+}
+
+/// A GraphQL answer. An error arrives as `200` with an `errors` array and no `data`.
+#[derive(Deserialize)]
+struct GraphQlResponse<T> {
+    data: Option<T>,
+    #[serde(default)]
+    errors: Vec<GraphQlError>,
+}
+
+#[derive(Deserialize)]
+struct GraphQlError {
+    message: String,
+}
+
+impl<T> GraphQlResponse<T> {
+    fn into_data(self) -> Result<T, ServiceError> {
+        if let Some(error) = self.errors.into_iter().next() {
+            return Err(ServiceError::InternalError(error.message));
+        }
+
+        self.data
+            .ok_or_else(|| ServiceError::InternalError(String::from("Empty GraphQL response")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The `InternalError` message of `result`, failing the test on `Ok` or another variant.
+    fn internal_error<T>(result: Result<T, crate::service_error::ServiceError>) -> String {
+        match result {
+            Err(crate::service_error::ServiceError::InternalError(message)) => message,
+            Err(other) => panic!("expected InternalError, got {other:?}"),
+            Ok(_) => panic!("expected an error"),
+        }
+    }
+
+    fn remote_file(name: &str, url: &str) -> super::RemoteFile {
+        super::RemoteFile {
+            name: String::from(name),
+            url: String::from(url),
+        }
+    }
+
+    /// A Wiremock server that fails the test when it receives any request.
+    async fn server_expecting_no_request() -> wiremock::MockServer {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::any())
+            .respond_with(wiremock::ResponseTemplate::new(200))
+            .expect(0)
+            .mount(&server)
+            .await;
+
+        server
+    }
+
+    async fn serve_file(
+        server: &wiremock::MockServer,
+        route: &str,
+        response: wiremock::ResponseTemplate,
+    ) {
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .and(wiremock::matchers::path(route))
+            .respond_with(response)
+            .mount(server)
+            .await;
+    }
+
+    /// The names of the files in `directory`, sorted.
+    fn file_names(directory: &std::path::Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(directory)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+
+        names
+    }
+
+    /// Removes the temp dir `download_into` created around `directory`.
+    fn remove_download(directory: &std::path::Path) {
+        std::fs::remove_dir_all(directory.parent().unwrap()).unwrap();
+    }
+
+    #[tokio::test]
+    async fn send_json_403_on_keyless_site_is_status_error_without_url() {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .respond_with(wiremock::ResponseTemplate::new(403))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let request = reqwest::Client::new().get(format!("{}/search?key=secret", server.uri()));
+
+        let result: Result<serde_json::Value, _> =
+            super::send_json(super::ModelSite::Printables, request).await;
+
+        let Err(crate::service_error::ServiceError::DownloadError(error)) = result else {
+            panic!("expected an HTTP status error, got {result:?}");
+        };
+        assert_eq!(error.status(), Some(reqwest::StatusCode::FORBIDDEN));
+        let text = format!("{error} {error:?}");
+        assert!(!text.contains("rejected the credentials"), "{text}");
+        assert!(!text.contains("secret"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn send_json_connection_refused_hides_url() {
+        // Bind and drop a listener so the port is closed.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let request =
+            reqwest::Client::new().get(format!("http://127.0.0.1:{port}/search?key=secret"));
+
+        let result: Result<serde_json::Value, _> =
+            super::send_json(super::ModelSite::Printables, request).await;
+
+        let text = match result.unwrap_err() {
+            crate::service_error::ServiceError::DownloadError(inner) => {
+                format!("{inner} {inner:?}")
+            }
+            other => format!("{other:?}"),
+        };
+        assert!(!text.contains("secret"), "{text}");
+    }
+
+    #[test]
+    fn offset_is_zero_based_and_saturates() {
+        assert_eq!(super::offset(0), 0);
+        assert_eq!(super::offset(1), 0);
+        assert_eq!(super::offset(2), 20);
+        // Must not panic on overflow.
+        let _ = super::offset(u32::MAX);
+    }
+
+    #[test]
+    fn https_url_keeps_only_https() {
+        assert!(super::https_url("https://a.b/c").is_some());
+        assert_eq!(super::https_url("http://a.b"), None);
+        assert_eq!(super::https_url("javascript:alert(1)"), None);
+        assert_eq!(super::https_url(""), None);
+    }
+
+    #[test]
+    fn is_allowed_download_url_needs_https_and_an_exact_host() {
+        let allowed = &["files.printables.com"];
+
+        assert!(super::is_allowed_download_url(
+            "https://files.printables.com/media/a.stl",
+            allowed
+        ));
+        assert!(!super::is_allowed_download_url(
+            "https://example.com/a.stl",
+            allowed
+        ));
+        assert!(!super::is_allowed_download_url(
+            "http://files.printables.com/media/a.stl",
+            allowed
+        ));
+        assert!(!super::is_allowed_download_url(
+            "https://files.printables.com.evil.test/a.stl",
+            allowed
+        ));
+    }
+
+    #[test]
+    fn is_download_host_accepts_only_https_printables_files() {
+        assert!(super::is_download_host(
+            &reqwest::Url::parse("https://files.printables.com/x").unwrap()
+        ));
+        assert!(!super::is_download_host(
+            &reqwest::Url::parse("http://files.printables.com/x").unwrap()
+        ));
+        assert!(!super::is_download_host(
+            &reqwest::Url::parse("https://example.com/x").unwrap()
+        ));
+    }
+
+    #[test]
+    fn directory_name_is_cleansed_and_capped() {
+        assert_eq!(super::directory_name("Benchy"), "Benchy");
+        assert_eq!(super::directory_name("a/b:c"), "a b c");
+        assert_eq!(super::directory_name(".."), "unnamed");
+        assert_eq!(super::directory_name(""), "model");
+        let long: String = ('a'..='z').cycle().take(300).collect();
+        assert_eq!(
+            super::directory_name(&long),
+            long.chars().take(100).collect::<String>()
+        );
+        assert_eq!(super::directory_name(&"é".repeat(150)), "é".repeat(100));
+    }
+
+    #[tokio::test]
+    async fn download_into_saves_every_file_in_a_directory_named_after_the_title() {
+        let server = wiremock::MockServer::start().await;
+        serve_file(
+            &server,
+            "/a.stl",
+            wiremock::ResponseTemplate::new(200).set_body_bytes(b"solid a".to_vec()),
+        )
+        .await;
+        serve_file(
+            &server,
+            "/b.stl",
+            wiremock::ResponseTemplate::new(200).set_body_bytes(b"solid b".to_vec()),
+        )
+        .await;
+        let files = vec![
+            remote_file("a.stl", &format!("{}/a.stl", server.uri())),
+            remote_file("b.stl", &format!("{}/b.stl", server.uri())),
+        ];
+
+        let directory = super::download_into(&reqwest::Client::new(), files, "Two Benchies")
+            .await
+            .unwrap();
+
+        assert_eq!(directory.file_name().unwrap(), "Two Benchies");
+        assert_eq!(file_names(&directory), vec!["a.stl", "b.stl"]);
+        assert_eq!(std::fs::read(directory.join("a.stl")).unwrap(), b"solid a");
+        assert_eq!(std::fs::read(directory.join("b.stl")).unwrap(), b"solid b");
+        remove_download(&directory);
+    }
+
+    #[tokio::test]
+    async fn download_into_removes_the_directory_when_a_file_fails() {
+        let server = wiremock::MockServer::start().await;
+        serve_file(
+            &server,
+            "/a.stl",
+            wiremock::ResponseTemplate::new(200).set_body_bytes(b"solid a".to_vec()),
+        )
+        .await;
+        serve_file(&server, "/b.stl", wiremock::ResponseTemplate::new(500)).await;
+        let files = vec![
+            remote_file("a.stl", &format!("{}/a.stl", server.uri())),
+            remote_file("b.stl", &format!("{}/b.stl", server.uri())),
+        ];
+        // Unique, so the scan below finds only this test's directory.
+        let title = format!("download_into failure {}", std::process::id());
+
+        let result = super::download_into(&reqwest::Client::new(), files, &title).await;
+
+        assert!(result.is_err());
+        let leftovers: Vec<std::path::PathBuf> = std::fs::read_dir(std::env::temp_dir())
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| entry.path().join(&title))
+            .filter(|path| path.exists())
+            .collect();
+        assert!(leftovers.is_empty(), "{leftovers:?}");
+    }
+
+    #[tokio::test]
+    async fn download_into_renames_a_file_saved_without_extension() {
+        let server = wiremock::MockServer::start().await;
+        serve_file(
+            &server,
+            "/files/12345",
+            wiremock::ResponseTemplate::new(200).set_body_bytes(b"solid part".to_vec()),
+        )
+        .await;
+        let files = vec![remote_file(
+            "part.stl",
+            &format!("{}/files/12345", server.uri()),
+        )];
+
+        let directory = super::download_into(&reqwest::Client::new(), files, "Part")
+            .await
+            .unwrap();
+
+        assert_eq!(file_names(&directory), vec!["part.stl"]);
+        assert_eq!(
+            std::fs::read(directory.join("part.stl")).unwrap(),
+            b"solid part"
+        );
+        remove_download(&directory);
+    }
+
+    #[tokio::test]
+    async fn download_files_without_importable_files_makes_no_request() {
+        let server = server_expecting_no_request().await;
+        let files = vec![
+            remote_file("model.zip", &format!("{}/model.zip", server.uri())),
+            remote_file("manual.pdf", &format!("{}/manual.pdf", server.uri())),
+        ];
+
+        let result = super::download_files(files, &["127.0.0.1"], "Benchy").await;
+
+        assert_eq!(internal_error(result), "No importable files");
+    }
+
+    #[tokio::test]
+    async fn download_files_on_an_unlisted_host_makes_no_request() {
+        let server = server_expecting_no_request().await;
+        let files = vec![remote_file(
+            "benchy.stl",
+            &format!("{}/benchy.stl", server.uri()),
+        )];
+
+        let result = super::download_files(files, &["files.printables.com"], "Benchy").await;
+
+        assert_eq!(internal_error(result), "Unexpected download host");
+    }
+
+    #[tokio::test]
+    async fn search_rejects_blank_text() {
+        let result = super::search(
+            super::ModelSite::Printables,
+            "   ",
+            1,
+            &crate::Configuration::default(),
+        )
+        .await;
+
+        assert_eq!(internal_error(result), "Empty search");
+    }
+
+    #[test]
+    fn sites_lists_printables_for_the_default_configuration() {
+        let sites = super::sites(&crate::Configuration::default());
+
+        assert_eq!(sites.len(), 1);
+        let printables = &sites[0];
+        assert_eq!(printables.site, super::ModelSite::Printables);
+        assert_eq!(printables.name, "Printables");
+        assert!(printables.usable);
+        assert!(printables.direct_import);
+    }
+}
