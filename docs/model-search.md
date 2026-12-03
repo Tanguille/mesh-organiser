@@ -110,10 +110,76 @@ Checked on 2026-12-03. On that date, `cargo test -p service model_search -- --ig
 | U6  | Printables: `fileType: stl` also fetches the 3MF/STEP/OBJ entries of `stls`.                    | **Resolved: yes.** `getDownloadLink` for model 1779532, file 7412880 (`helmet with visor.3mf`) with `fileType: "stl"` returned `ok: true` and a `files.printables.com/…/helmet-with-visor.3mf` link. A plain `curl` of that link returned `200` and 2,969,139 bytes. First checked at the Wave 1 gate and checked again on 2026-12-03.                                                          |
 | U7  | Nexprint `licenseType` and Makeronline `license` are integer codes with no published mapping.   | **Not verified: needs a manual comparison with the model pages (both sites are keyless).** No mapping turned up, so those two sites show no licence on the card, and the page link shows it. Check: for a few results of each site, compare the code with the licence the model page displays, and map the codes that agree.                                                                    |
 
-Still to do by hand (desktop app, scratch profile, credentials in the settings card):
+## End-to-end checks
 
-- Every enabled site returns results for "benchy".
-- A model on Printables and MakerWorld under the same title and author shows as one card.
-- A Thingiverse import creates a group.
-- A wrong token fails only that site's chip.
-- With an online account, a Printables import lands on the server in a group.
+Run on 2026-12-03 against a scratch profile (desktop) and a scratch server (web build):
+
+| Check                                                                              | Result                                                                                                                                                                          |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop: "benchy" on every keyless site                                            | Passed. Printables 20, MakerWorld 20, Creality Cloud 18, Nexprint 20, Makeronline 50, VoxelShare 20, Sketchfab 20.                                                              |
+| Desktop: a wrong Thingiverse token                                                 | Passed. Only the Thingiverse chip failed, with "Thingiverse rejected the credentials". The other sites still answered.                                                          |
+| Desktop: one card for a model on Printables and MakerWorld                         | Passed. "Benchy Glass Shower Towel Hook" by "Valeria Momo & Mattia" showed as one card with Printables, MakerWorld and Creality Cloud as sources.                               |
+| Desktop: Printables direct import                                                  | Passed. "3D BENCHY" became group "3D BENCHY" with the Printables page as link and labels `boat`, `test`, `benchy`, `testmodel`. "Import another model" kept the search results. |
+| Desktop: **Open page** on a MakerWorld result                                      | Passed. The built-in browser opened the model page.                                                                                                                             |
+| Web: search and Printables direct import through the server                        | Passed. Same merge as on desktop; the import created group "Benchy Glass Shower Towel Hook" with its link and labels on the server.                                             |
+| Desktop: Thingiverse direct import                                                 | **Needs a manual run:** needs a Thingiverse token.                                                                                                                              |
+| Desktop: MyMiniFactory and Cults3D searches                                        | **Needs a manual run:** need their keys.                                                                                                                                        |
+| Desktop: downloading from the MakerWorld page imports the file                     | **Needs a manual run:** needs a MakerWorld login.                                                                                                                               |
+| Desktop, online account: a Printables direct import lands on the server in a group | **Needs a manual run:** needs an online account login.                                                                                                                          |
+
+## Checking an endpoint by hand
+
+When a live test fails, these show what the site returns today. They are the probes the site table is based on (2026-12-03):
+
+```bash
+# Printables: search, file list, download link (all 200, no credential)
+curl -sS -X POST https://api.printables.com/graphql/ -H 'content-type: application/json' --data \
+ '{"query":"query($q:String!){ result: searchPrints2(query:$q, limit:2, offset:0){ totalCount items { id name slug user { publicUsername } license { name } tags { name } } } }","variables":{"q":"benchy"}}'
+curl -sS -X POST https://api.printables.com/graphql/ -H 'content-type: application/json' --data \
+ '{"query":"query($id:ID!){ print(id:$id){ id name stls { id name fileSize } } }","variables":{"id":"3161"}}'
+curl -sS -X POST https://api.printables.com/graphql/ -H 'content-type: application/json' --data \
+ '{"query":"mutation($id:ID!,$printId:ID!,$fileType:DownloadFileTypeEnum!,$source:DownloadSourceEnum!){ getDownloadLink(id:$id, printId:$printId, fileType:$fileType, source:$source){ ok output { link } } }","variables":{"id":"49068","printId":"3161","fileType":"stl","source":"model_detail"}}'
+
+# MakerWorld: search works; the download answers 403 "Please log in to download models."
+curl -sS 'https://makerworld.com/api/v1/search-service/select/design2?keyword=dragon&limit=2&offset=20'
+curl -sS 'https://makerworld.com/api/v1/design-service/instance/3317575/f3mf?type=download'
+
+# Credentialed sites without a credential: the error body names the scheme
+curl -sS 'https://api.thingiverse.com/search/benchy?type=things&per_page=3'                # 401 NO_TOKEN_PROVIDED
+curl -sS 'https://www.myminifactory.com/api/v2/search?q=benchy&per_page=3&key=xxxx'      # 401 Invalid API key
+curl -sS -X POST https://cults3d.com/graphql -H 'content-type: application/json' --data '{"query":"{ __typename }"}'  # 401 HTTP Basic
+
+# Creality Cloud, Nexprint, Makeronline (page size fixed at 50), VoxelShare (no total), Sketchfab (cursor is an offset)
+curl -sS -X POST 'https://admin.crealitycloud.com/api/cxy/smart_search/v1/model' -H 'Content-Type: application/json' --data '{"page":2,"pageSize":2,"keyword":"benchy"}'
+curl -sS 'https://www.nexprint.com/gateway/api/v1/model-library-server/model-base-info/search?keyword=benchy&pageNo=2&pageSize=2'
+curl -sS -X POST 'https://www.makeronline.com/api/search/model/v2.8' -H 'Content-Type: application/json' --data '{"keyword":"benchy","page":2,"print_type":0}'
+curl -sS -X POST 'https://api.voxelshare.com/api/v3/model/search/models' -H 'Content-Type: application/json' --data '{"keyword":"benchy","pageNumber":2,"pageSize":2}'
+curl -sS 'https://api.sketchfab.com/v3/search?type=models&q=benchy&downloadable=true&count=2&cursor=20'
+```
+
+API documents for the sites with a published API:
+
+- Thingiverse: <https://www.thingiverse.com/swagger/docs/openapi.yaml> and <https://www.thingiverse.com/developers/getting-started> (300 requests per 5 minutes; an unapproved app is capped at 10 users).
+- MyMiniFactory: <https://myminifactory.github.io/api-documentation/myminifactory-api.yaml> (`archive_download_url` and `File.download_url` are "Available ONLY with Oauth connected User. Not with API key.").
+- Cults3D: the official docs sit behind a Cloudflare challenge. The query shape comes from the Cults developer's gist <https://gist.github.com/sunny/07db54478ac030bd277c19cfe734648b>.
+- Sketchfab: <https://docs.sketchfab.com/data-api/v3/swagger.json>.
+
+## Known limits
+
+- Eight of the ten endpoints are the sites' own and undocumented, so they can change. Each site fails alone, and the live tests tell an API change from a code bug.
+- Thumbnails load straight from each site's CDN, so those hosts see the user's IP address on a search, as when browsing the site. The images use `referrerpolicy="no-referrer"`.
+- VoxelShare mirrors models from other sites. A mirror merges with the original only when title and author match; otherwise it is a second card.
+- A direct import waits on the import lock behind any running import. Temporary folders untouched for 5 minutes are reaped, so a download that waits longer than that fails with a missing-path error rather than importing part of a model. This is the same for every deep-link download.
+- On the web build, a direct import downloads and imports inside one request, so a large model can outlast a reverse proxy's timeout (see [web/README.md](../web/README.md#model-site-search)).
+- Credentials sit in the configuration, not the OS keychain: a keychain would need a new dependency, and the web server needs a file anyway. Only the `main` window can call `get_configuration`; the built-in browser window that loads third-party pages cannot.
+- Licences: Thingiverse asks apps to respect licences and not redistribute, and MyMiniFactory asks apps to link to the object page. The card shows the licence and links to the page, and every imported model keeps the page URL as its link.
+
+## Deferred
+
+- An "In library" badge on results whose page URL is already the link of a model (needs a link lookup in `model_db`).
+- Unpacking zip-only models on direct import.
+- MyMiniFactory and Sketchfab downloads through an in-app OAuth login.
+- Looser cross-site matching (author name differences, file hashes).
+- Licence names for Nexprint and Makeronline (U7).
+- A demo-mode implementation of `IModelSearchApi`.
+- The sites under "Sites left out".
