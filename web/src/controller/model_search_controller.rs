@@ -23,7 +23,7 @@ use crate::{
 
 /// No rate limiter: `controller::rate_limited` is sized for unauthenticated routes (a burst of 10,
 /// then one request every 5 s), while one search sends one request per enabled site. These routes
-/// need a login, and each call makes one upstream request with a 10 s timeout.
+/// need a login, and each search makes one upstream request with a 10 s timeout.
 ///
 /// The site credentials come only from the server's configuration; no route returns them.
 pub fn router() -> Router<AppState> {
