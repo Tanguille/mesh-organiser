@@ -661,7 +661,7 @@ function that takes the HTTP client (Chunk 1, step 7); its existing functions be
 
 #### Wave 4 (sequential) — Credentialed providers
 
-- [ ] Chunk 7: Thingiverse, MyMiniFactory and Cults3D providers (depends on Chunk 4)
+- [x] Chunk 7: Thingiverse, MyMiniFactory and Cults3D providers (depends on Chunk 4)
 
 #### Wave 5 (sequential) — Web build
 
@@ -1627,7 +1627,7 @@ After completing this chunk, use `/clear` and paste:
 
 ### Chunk 7: Thingiverse, MyMiniFactory and Cults3D providers
 
-**Status:** Not Started
+**Status:** Complete (d0c537c8; Wave 4 gate passed 2026-12-03)
 **Wave:** 4
 **Estimated Context:** ~80k tokens
 **Complexity:** High
@@ -1758,10 +1758,10 @@ response field except the id and the title is optional, and a missing field neve
 
 #### Verification
 
-- [ ] `cargo test -p service model_search` passes.
-- [ ] End to end against the real sites, no credential needed: `cargo test -p service -- --ignored live_rejected_credentials` passes.
-- [ ] End to end in the desktop app (scratch profile, no keys): the three sites show "needs API key"; with a made-up Thingiverse token in the settings card, a search shows "Thingiverse rejected the credentials" on that chip and results from the other sites.
-- [ ] `cargo clippy --workspace --all-targets` and `cargo fmt --all -- --check` are clean.
+- [x] `cargo test -p service model_search` passes.
+- [x] End to end against the real sites, no credential needed: `cargo test -p service -- --ignored live_rejected_credentials` passes.
+- [x] End to end in the desktop app (scratch profile, no keys): the three sites show "needs API key"; with a made-up Thingiverse token in the settings card, a search shows "Thingiverse rejected the credentials" on that chip and results from the other sites. (Wave 4 gate: the chip reads "Thingiverse · failed" with the warning icon, and its tooltip holds the error.)
+- [x] `cargo clippy --workspace --all-targets` and `cargo fmt --all -- --check` are clean.
 
 > Verification MUST include at least one end-to-end check (not just unit tests).
 > The app must be in a working state after this chunk completes.
