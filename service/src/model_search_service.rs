@@ -22,7 +22,9 @@ use crate::{
     util::{cleanse_evil_from_name, path_to_utf8, run_bounded},
 };
 
+mod makerworld;
 mod printables;
+mod sketchfab;
 
 /// The site order: the order of the site chips and of a merged card's sources.
 #[derive(
@@ -30,6 +32,8 @@ mod printables;
 )]
 pub enum ModelSite {
     Printables,
+    MakerWorld,
+    Sketchfab,
 }
 
 #[derive(Serialize)]
@@ -112,6 +116,8 @@ impl ModelSite {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Printables => "Printables",
+            Self::MakerWorld => "MakerWorld",
+            Self::Sketchfab => "Sketchfab",
         }
     }
 
@@ -119,13 +125,15 @@ impl ModelSite {
     pub const fn home_url(self) -> &'static str {
         match self {
             Self::Printables => "https://www.printables.com/",
+            Self::MakerWorld => "https://makerworld.com/",
+            Self::Sketchfab => "https://sketchfab.com/",
         }
     }
 
     #[must_use]
     pub const fn credential_url(self) -> Option<&'static str> {
         match self {
-            Self::Printables => None,
+            Self::Printables | Self::MakerWorld | Self::Sketchfab => None,
         }
     }
 
@@ -133,6 +141,7 @@ impl ModelSite {
     pub const fn direct_import(self) -> bool {
         match self {
             Self::Printables => true,
+            Self::MakerWorld | Self::Sketchfab => false,
         }
     }
 }
@@ -140,7 +149,7 @@ impl ModelSite {
 /// `false` when `site` needs a credential that `configuration` does not hold.
 const fn usable(site: ModelSite, _configuration: &Configuration) -> bool {
     match site {
-        ModelSite::Printables => true,
+        ModelSite::Printables | ModelSite::MakerWorld | ModelSite::Sketchfab => true,
     }
 }
 
@@ -178,10 +187,15 @@ pub async fn search(
 
     match site {
         ModelSite::Printables => printables::search(printables::API_BASE, text, page).await,
+        ModelSite::MakerWorld => {
+            makerworld::search(crate::makerworld_service::API_BASE, text, page).await
+        }
+        ModelSite::Sketchfab => sketchfab::search(sketchfab::API_BASE, text, page).await,
     }
 }
 
 /// Downloads every importable file of result `id` into a fresh directory named after `title`.
+/// A site without `direct_import` is refused before any request.
 pub async fn download(
     site: ModelSite,
     id: &str,
@@ -193,6 +207,12 @@ pub async fn download(
             printables::files(printables::API_BASE, id).await?,
             printables::DOWNLOAD_HOSTS,
         ),
+        ModelSite::MakerWorld | ModelSite::Sketchfab => {
+            return Err(ServiceError::InternalError(format!(
+                "{} models cannot be downloaded by the app",
+                site.name()
+            )));
+        }
     };
 
     download_files(files, allowed_hosts, title).await
@@ -701,14 +721,52 @@ mod tests {
     }
 
     #[test]
-    fn sites_lists_printables_for_the_default_configuration() {
+    fn sites_lists_every_site_in_order_for_the_default_configuration() {
         let sites = super::sites(&crate::Configuration::default());
 
-        assert_eq!(sites.len(), 1);
+        let order: Vec<super::ModelSite> = sites.iter().map(|info| info.site).collect();
+        assert_eq!(
+            order,
+            vec![
+                super::ModelSite::Printables,
+                super::ModelSite::MakerWorld,
+                super::ModelSite::Sketchfab,
+            ]
+        );
         let printables = &sites[0];
-        assert_eq!(printables.site, super::ModelSite::Printables);
         assert_eq!(printables.name, "Printables");
         assert!(printables.usable);
         assert!(printables.direct_import);
+        let makerworld = &sites[1];
+        assert_eq!(makerworld.name, "MakerWorld");
+        assert_eq!(makerworld.home_url, "https://makerworld.com/");
+        assert_eq!(makerworld.credential_url, None);
+        assert!(makerworld.usable);
+        assert!(!makerworld.direct_import);
+        let sketchfab = &sites[2];
+        assert_eq!(sketchfab.name, "Sketchfab");
+        assert_eq!(sketchfab.home_url, "https://sketchfab.com/");
+        assert_eq!(sketchfab.credential_url, None);
+        assert!(sketchfab.usable);
+        assert!(!sketchfab.direct_import);
+    }
+
+    #[tokio::test]
+    async fn download_makerworld_is_refused_before_any_request() {
+        // `download` has no injectable base URL; returning before the first `await` is what keeps
+        // it off the network.
+        let result = super::download(
+            super::ModelSite::MakerWorld,
+            "1245872",
+            "Mini Articulated Dragon",
+            &crate::Configuration::default(),
+        )
+        .await;
+
+        let message = internal_error(result);
+        assert!(
+            message.contains("cannot be downloaded by the app"),
+            "{message}"
+        );
     }
 }
