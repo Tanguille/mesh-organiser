@@ -22,9 +22,13 @@ use crate::{
     util::{cleanse_evil_from_name, path_to_utf8, run_bounded},
 };
 
+mod crealitycloud;
+mod makeronline;
 mod makerworld;
+mod nexprint;
 mod printables;
 mod sketchfab;
+mod voxelshare;
 
 /// The site order: the order of the site chips and of a merged card's sources.
 #[derive(
@@ -33,6 +37,10 @@ mod sketchfab;
 pub enum ModelSite {
     Printables,
     MakerWorld,
+    CrealityCloud,
+    Nexprint,
+    Makeronline,
+    VoxelShare,
     Sketchfab,
 }
 
@@ -117,6 +125,10 @@ impl ModelSite {
         match self {
             Self::Printables => "Printables",
             Self::MakerWorld => "MakerWorld",
+            Self::CrealityCloud => "Creality Cloud",
+            Self::Nexprint => "Nexprint",
+            Self::Makeronline => "Makeronline",
+            Self::VoxelShare => "VoxelShare",
             Self::Sketchfab => "Sketchfab",
         }
     }
@@ -126,6 +138,10 @@ impl ModelSite {
         match self {
             Self::Printables => "https://www.printables.com/",
             Self::MakerWorld => "https://makerworld.com/",
+            Self::CrealityCloud => "https://www.crealitycloud.com/",
+            Self::Nexprint => "https://www.nexprint.com/",
+            Self::Makeronline => "https://www.makeronline.com/",
+            Self::VoxelShare => "https://www.voxelshare.com/",
             Self::Sketchfab => "https://sketchfab.com/",
         }
     }
@@ -133,7 +149,13 @@ impl ModelSite {
     #[must_use]
     pub const fn credential_url(self) -> Option<&'static str> {
         match self {
-            Self::Printables | Self::MakerWorld | Self::Sketchfab => None,
+            Self::Printables
+            | Self::MakerWorld
+            | Self::CrealityCloud
+            | Self::Nexprint
+            | Self::Makeronline
+            | Self::VoxelShare
+            | Self::Sketchfab => None,
         }
     }
 
@@ -141,7 +163,12 @@ impl ModelSite {
     pub const fn direct_import(self) -> bool {
         match self {
             Self::Printables => true,
-            Self::MakerWorld | Self::Sketchfab => false,
+            Self::MakerWorld
+            | Self::CrealityCloud
+            | Self::Nexprint
+            | Self::Makeronline
+            | Self::VoxelShare
+            | Self::Sketchfab => false,
         }
     }
 }
@@ -149,7 +176,13 @@ impl ModelSite {
 /// `false` when `site` needs a credential that `configuration` does not hold.
 const fn usable(site: ModelSite, _configuration: &Configuration) -> bool {
     match site {
-        ModelSite::Printables | ModelSite::MakerWorld | ModelSite::Sketchfab => true,
+        ModelSite::Printables
+        | ModelSite::MakerWorld
+        | ModelSite::CrealityCloud
+        | ModelSite::Nexprint
+        | ModelSite::Makeronline
+        | ModelSite::VoxelShare
+        | ModelSite::Sketchfab => true,
     }
 }
 
@@ -190,6 +223,12 @@ pub async fn search(
         ModelSite::MakerWorld => {
             makerworld::search(crate::makerworld_service::API_BASE, text, page).await
         }
+        ModelSite::CrealityCloud => {
+            crealitycloud::search(crealitycloud::API_BASE, text, page).await
+        }
+        ModelSite::Nexprint => nexprint::search(nexprint::API_BASE, text, page).await,
+        ModelSite::Makeronline => makeronline::search(makeronline::API_BASE, text, page).await,
+        ModelSite::VoxelShare => voxelshare::search(voxelshare::API_BASE, text, page).await,
         ModelSite::Sketchfab => sketchfab::search(sketchfab::API_BASE, text, page).await,
     }
 }
@@ -207,7 +246,12 @@ pub async fn download(
             printables::files(printables::API_BASE, id).await?,
             printables::DOWNLOAD_HOSTS,
         ),
-        ModelSite::MakerWorld | ModelSite::Sketchfab => {
+        ModelSite::MakerWorld
+        | ModelSite::CrealityCloud
+        | ModelSite::Nexprint
+        | ModelSite::Makeronline
+        | ModelSite::VoxelShare
+        | ModelSite::Sketchfab => {
             return Err(ServiceError::InternalError(format!(
                 "{} models cannot be downloaded by the app",
                 site.name()
@@ -423,6 +467,39 @@ impl<T> GraphQlResponse<T> {
 
         self.data
             .ok_or_else(|| ServiceError::InternalError(String::from("Empty GraphQL response")))
+    }
+}
+
+/// The wrapper the printer vendors' sites put around a payload: `code` 0 is success, the payload
+/// sits in `data` or `result`, and the message in `msg` or `message`.
+#[derive(Deserialize)]
+struct Envelope<T> {
+    #[serde(default)]
+    code: i64,
+    #[serde(default, alias = "message")]
+    msg: Option<String>,
+    /// A missing `Option` is `None` without `default`, which would make serde require `T: Default`.
+    #[serde(alias = "result")]
+    data: Option<T>,
+}
+
+impl<T> Envelope<T> {
+    fn into_data(self, site: ModelSite) -> Result<T, ServiceError> {
+        if self.code == 0
+            && let Some(data) = self.data
+        {
+            return Ok(data);
+        }
+        // Nexprint sends `"msg": ""` even on success, so an empty message counts as none.
+        let message = self
+            .msg
+            .filter(|message| !message.is_empty())
+            .unwrap_or_else(|| String::from("unexpected response"));
+
+        Err(ServiceError::InternalError(format!(
+            "{}: {message}",
+            site.name()
+        )))
     }
 }
 
@@ -730,6 +807,10 @@ mod tests {
             vec![
                 super::ModelSite::Printables,
                 super::ModelSite::MakerWorld,
+                super::ModelSite::CrealityCloud,
+                super::ModelSite::Nexprint,
+                super::ModelSite::Makeronline,
+                super::ModelSite::VoxelShare,
                 super::ModelSite::Sketchfab,
             ]
         );
@@ -743,12 +824,70 @@ mod tests {
         assert_eq!(makerworld.credential_url, None);
         assert!(makerworld.usable);
         assert!(!makerworld.direct_import);
-        let sketchfab = &sites[2];
+        let vendor_sites: Vec<(&str, &str)> = sites[2..6]
+            .iter()
+            .map(|info| (info.name, info.home_url))
+            .collect();
+        assert_eq!(
+            vendor_sites,
+            vec![
+                ("Creality Cloud", "https://www.crealitycloud.com/"),
+                ("Nexprint", "https://www.nexprint.com/"),
+                ("Makeronline", "https://www.makeronline.com/"),
+                ("VoxelShare", "https://www.voxelshare.com/"),
+            ]
+        );
+        for info in &sites[2..6] {
+            assert_eq!(info.credential_url, None, "{}", info.name);
+            assert!(info.usable, "{}", info.name);
+            assert!(!info.direct_import, "{}", info.name);
+        }
+        let sketchfab = &sites[6];
         assert_eq!(sketchfab.name, "Sketchfab");
         assert_eq!(sketchfab.home_url, "https://sketchfab.com/");
         assert_eq!(sketchfab.credential_url, None);
         assert!(sketchfab.usable);
         assert!(!sketchfab.direct_import);
+    }
+
+    /// Parses `json` as an envelope around a list of numbers and unwraps it for Creality Cloud.
+    fn envelope_data(json: &str) -> Result<Vec<u32>, crate::service_error::ServiceError> {
+        serde_json::from_str::<super::Envelope<Vec<u32>>>(json)
+            .unwrap()
+            .into_data(super::ModelSite::CrealityCloud)
+    }
+
+    #[test]
+    fn envelope_into_data_returns_the_data_payload_on_code_zero() {
+        assert_eq!(
+            envelope_data(r#"{"code":0,"msg":"OK","data":[1,2]}"#).unwrap(),
+            vec![1, 2]
+        );
+    }
+
+    #[test]
+    fn envelope_into_data_returns_the_result_payload_on_code_zero() {
+        assert_eq!(
+            envelope_data(r#"{"result":[3],"code":0,"msg":"success"}"#).unwrap(),
+            vec![3]
+        );
+    }
+
+    #[test]
+    fn envelope_into_data_with_an_error_code_names_the_site_and_the_message() {
+        let message = internal_error(envelope_data(
+            r#"{"code":4,"msg":"Too many requests","data":[1]}"#,
+        ));
+
+        assert!(message.contains("Creality Cloud"), "{message}");
+        assert!(message.contains("Too many requests"), "{message}");
+    }
+
+    #[test]
+    fn envelope_into_data_with_code_zero_and_no_payload_is_err() {
+        let message = internal_error(envelope_data(r#"{"code":0,"msg":""}"#));
+
+        assert!(message.contains("Creality Cloud"), "{message}");
     }
 
     #[tokio::test]
