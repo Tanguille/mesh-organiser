@@ -911,7 +911,7 @@ mod tests {
         let archive = root.path().join("pack.zip");
         std::fs::write(&archive, zip_bytes(files, &[])).unwrap();
         let directory = root.path().join("unpacked");
-        std::fs::create_dir(&directory).unwrap();
+        std::fs::create_dir_all(&directory).unwrap();
 
         super::unpack(&archive, &directory, limit).await?;
 
