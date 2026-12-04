@@ -118,6 +118,11 @@
         );
       } catch (e) {
         console.error("Failed to copy password to clipboard", e);
+        // The password field is masked, so this is the only hint it is lost.
+        toast.warning(
+          `User '${createdUser.username}' created, but the login details could not be copied. Reset the password to get a new one.`,
+          { duration: 10000 },
+        );
       }
     }
 
@@ -235,6 +240,8 @@
                 <Input
                   id="password"
                   class="col-span-2 h-8"
+                  type="password"
+                  autocomplete="new-password"
                   bind:value={password}
                 />
               </div>
