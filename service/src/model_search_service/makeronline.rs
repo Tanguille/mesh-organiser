@@ -30,6 +30,7 @@ struct Item {
     user_display_name: Option<String>,
     mold_image: Option<String>,
     target_url: String,
+    license: Option<i64>,
     #[serde(default)]
     is_premium: bool,
 }
@@ -62,12 +63,26 @@ fn to_result(item: Item) -> Option<SearchResult> {
         author: item.user_display_name,
         thumbnail_url: item.mold_image.as_deref().and_then(super::https_url),
         page_url,
-        // `license` is an integer code with no published mapping; the page shows the licence.
-        license: None,
+        license: item.license.and_then(license_name).map(String::from),
         free: !item.is_premium,
         tags: Vec::new(),
         direct_import: false,
     })
+}
+
+/// The `license` codes, as the licence list in the site's own web app defines them.
+const fn license_name(code: i64) -> Option<&'static str> {
+    match code {
+        1 => Some("CC BY"),
+        2 => Some("CC BY-SA"),
+        3 => Some("CC BY-NC"),
+        4 => Some("CC BY-NC-SA"),
+        5 => Some("CC BY-ND"),
+        6 => Some("CC BY-NC-ND"),
+        7 => Some("CC0"),
+        8 => Some("Standard Digital File License"),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -127,7 +142,7 @@ mod tests {
             first.thumbnail_url.as_deref(),
             Some("https://cdn-acop.makeronline.com/mimic.jpg")
         );
-        assert_eq!(first.license, None);
+        assert_eq!(first.license.as_deref(), Some("CC BY-NC-ND"));
         assert!(first.free);
         assert!(!first.direct_import);
         assert_eq!(page.total, Some(377));
@@ -143,6 +158,38 @@ mod tests {
 
         assert!(!page.has_more);
         assert!(!page.results[0].free);
+    }
+
+    #[tokio::test]
+    async fn search_names_the_licence_codes_and_leaves_the_rest_without_one() {
+        let server = wiremock::MockServer::start().await;
+        serve_search(
+            &server,
+            r#"{"code":0,"data":{"page":{"current_page":1,"last_page":1,"total":4},"data":[
+                {"mold_id":1,"title":"First","target_url":"https://www.makeronline.com/model/a/1.html","license":1},
+                {"mold_id":2,"title":"Last","target_url":"https://www.makeronline.com/model/b/2.html","license":8},
+                {"mold_id":3,"title":"Below the start","target_url":"https://www.makeronline.com/model/c/3.html","license":0},
+                {"mold_id":4,"title":"No field","target_url":"https://www.makeronline.com/model/d/4.html"}
+            ]}}"#,
+        )
+        .await;
+
+        let page = super::search(&server.uri(), "benchy", 1).await.unwrap();
+
+        let licences: Vec<Option<&str>> = page
+            .results
+            .iter()
+            .map(|result| result.license.as_deref())
+            .collect();
+        assert_eq!(
+            licences,
+            vec![
+                Some("CC BY"),
+                Some("Standard Digital File License"),
+                None,
+                None
+            ]
+        );
     }
 
     #[tokio::test]

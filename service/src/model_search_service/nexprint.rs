@@ -30,6 +30,7 @@ struct Item {
     model_name: String,
     author_name: Option<String>,
     cover_img_url: Option<String>,
+    license_type: Option<i64>,
 }
 
 /// One page of results for `text`. `page` is 1-based.
@@ -68,13 +69,27 @@ fn to_result(item: Item) -> Option<SearchResult> {
         author: item.author_name,
         thumbnail_url: item.cover_img_url.as_deref().and_then(super::https_url),
         page_url,
-        // `licenseType` is an integer code with no published mapping; the page shows the licence.
-        license: None,
+        license: item.license_type.and_then(license_name).map(String::from),
         // The list has no price field.
         free: true,
         tags: Vec::new(),
         direct_import: false,
     })
+}
+
+/// The `licenseType` codes, as the enum in the site's own web app defines them.
+const fn license_name(code: i64) -> Option<&'static str> {
+    match code {
+        0 => Some("CC BY"),
+        1 => Some("CC BY-SA"),
+        2 => Some("CC BY-NC"),
+        3 => Some("CC BY-NC-SA"),
+        4 => Some("CC BY-ND"),
+        5 => Some("CC BY-NC-ND"),
+        6 => Some("CC0"),
+        7 => Some("Standard Digital File License"),
+        _ => None,
+    }
 }
 
 fn is_plain_id(id: &str) -> bool {
@@ -123,7 +138,7 @@ mod tests {
             first.thumbnail_url.as_deref(),
             Some("https://np.nexprint.com/images/benchy.jpg")
         );
-        assert_eq!(first.license, None);
+        assert_eq!(first.license.as_deref(), Some("CC0"));
         assert!(first.free);
         assert!(!first.direct_import);
         assert_eq!(page.total, Some(230));
@@ -154,6 +169,41 @@ mod tests {
             .map(|result| result.id.as_str())
             .collect();
         assert_eq!(ids, vec!["G1"]);
+    }
+
+    #[tokio::test]
+    async fn search_names_the_licence_codes_and_leaves_the_rest_without_one() {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .and(wiremock::matchers::path(SEARCH_PATH))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string(
+                r#"{"code":0,"data":{"pageResult":{"list":[
+                    {"modelId":"G1","modelName":"First","licenseType":0},
+                    {"modelId":"G2","modelName":"Last","licenseType":7},
+                    {"modelId":"G3","modelName":"Past the end","licenseType":8},
+                    {"modelId":"G4","modelName":"No field"}
+                ],"total":4}},"msg":""}"#,
+            ))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let page = super::search(&server.uri(), "benchy", 1).await.unwrap();
+
+        let licences: Vec<Option<&str>> = page
+            .results
+            .iter()
+            .map(|result| result.license.as_deref())
+            .collect();
+        assert_eq!(
+            licences,
+            vec![
+                Some("CC BY"),
+                Some("Standard Digital File License"),
+                None,
+                None
+            ]
+        );
     }
 
     #[tokio::test]
