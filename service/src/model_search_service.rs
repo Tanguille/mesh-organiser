@@ -15,6 +15,7 @@ use libmeshthumbnail::path_ext::matches_ext;
 use reqwest::{Client, Url, redirect};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use strum::IntoEnumIterator as _;
+use tokio::io::AsyncReadExt as _;
 use tokio_util::compat::FuturesAsyncReadCompatExt as _;
 
 use crate::{
@@ -100,6 +101,11 @@ pub const PAGE_SIZE: u32 = 20;
 /// The value `web_extensions_api.rs` uses for uploads.
 const MAX_CONCURRENT_DOWNLOADS: usize = 4;
 const MAX_REDIRECTS: usize = 5;
+/// A zip is whatever the model's uploader put there, so what it unpacks to is capped: this multiple
+/// of its own size, plus [`UNPACK_FLOOR_BYTES`] for a small archive that compresses very well.
+const MAX_UNPACK_RATIO: u64 = 100;
+const UNPACK_FLOOR_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_UNPACKED_FILES: usize = 1000;
 const USER_AGENT: &str = concat!("mesh-organiser/", env!("CARGO_PKG_VERSION"));
 
 /// The client for site API calls. `None` when it can't be built; every call then fails.
@@ -418,7 +424,8 @@ async fn fill_directory(
         .iter()
         .filter(|path| !import_service::is_supported_extension(path))
     {
-        unpack(archive, directory).await?;
+        let limit = unpack_limit(fs::metadata(archive)?.len());
+        unpack(archive, directory, limit).await?;
         fs::remove_file(archive)?;
     }
     if fs::read_dir(directory)?.next().is_none() {
@@ -428,9 +435,19 @@ async fn fill_directory(
     Ok(())
 }
 
-/// Extracts the model files of the zip at `archive` into `directory`. Only an entry's file name is
-/// used, so no entry path can lead out of `directory`.
-async fn unpack(archive: &Path, directory: &Path) -> Result<(), ServiceError> {
+/// The most bytes a zip of `archive_bytes` may unpack to.
+const fn unpack_limit(archive_bytes: u64) -> u64 {
+    archive_bytes
+        .saturating_mul(MAX_UNPACK_RATIO)
+        .saturating_add(UNPACK_FLOOR_BYTES)
+}
+
+/// Extracts the model files of the zip at `archive` into `directory`, writing at most `limit` bytes
+/// into at most [`MAX_UNPACKED_FILES`] files. Only an entry's file name is used, so no entry path
+/// can lead out of `directory`.
+async fn unpack(archive: &Path, directory: &Path, limit: u64) -> Result<(), ServiceError> {
+    let mut remaining = limit;
+    let mut files = 0;
     let reader = tokio::io::BufReader::new(tokio::fs::File::open(archive).await?);
     let mut zip = ZipFileReader::with_tokio(reader).await?;
 
@@ -441,9 +458,19 @@ async fn unpack(archive: &Path, directory: &Path) -> Result<(), ServiceError> {
         let Some(name) = model_entry_name(&entry_name) else {
             continue;
         };
+        files += 1;
+        if files > MAX_UNPACKED_FILES {
+            return Err(archive_too_large());
+        }
         let target = export_service::ensure_unique_file(directory, &name);
         let mut file = tokio::fs::File::create(target).await?;
-        tokio::io::copy(&mut entry.compat(), &mut file).await?;
+        // Counts what is written rather than trusting the size the entry declares. The extra byte
+        // tells an entry that ends at the limit from one that runs past it.
+        let mut capped = entry.compat().take(remaining.saturating_add(1));
+        let written = tokio::io::copy(&mut capped, &mut file).await?;
+        remaining = remaining
+            .checked_sub(written)
+            .ok_or_else(archive_too_large)?;
     }
 
     Ok(())
@@ -459,6 +486,12 @@ fn model_entry_name(entry: &str) -> Option<String> {
     }
 
     Some(cleanse_evil_from_name(name))
+}
+
+fn archive_too_large() -> ServiceError {
+    ServiceError::InternalError(String::from(
+        "The model's zip unpacks to too much to import",
+    ))
 }
 
 fn no_importable_files() -> ServiceError {
@@ -864,6 +897,90 @@ mod tests {
         let result = download_zip(b"not a zip".to_vec(), &title).await;
 
         assert!(result.is_err(), "{result:?}");
+        assert_eq!(leftovers(&title), Vec::<std::path::PathBuf>::new());
+    }
+
+    const TOO_LARGE: &str = "The model's zip unpacks to too much to import";
+
+    /// Unpacks a zip of `files` under `limit`, and returns the names written on success.
+    async fn unpack_files(
+        files: &[(&str, &str)],
+        limit: u64,
+    ) -> Result<Vec<String>, crate::service_error::ServiceError> {
+        let root = tempfile::tempdir().unwrap();
+        let archive = root.path().join("pack.zip");
+        std::fs::write(&archive, zip_bytes(files, &[])).unwrap();
+        let directory = root.path().join("unpacked");
+        std::fs::create_dir(&directory).unwrap();
+
+        super::unpack(&archive, &directory, limit).await?;
+
+        Ok(file_names(&directory))
+    }
+
+    #[test]
+    fn unpack_limit_is_a_hundred_times_the_archive_plus_64_mib_and_saturates() {
+        assert_eq!(super::unpack_limit(0), 67_108_864);
+        assert_eq!(super::unpack_limit(1_000_000), 167_108_864);
+        // The multiplication still fits here, so only the addition overflows.
+        assert_eq!(super::unpack_limit(u64::MAX / 100), u64::MAX);
+        // One more and the multiplication overflows, to a small number if it wrapped.
+        assert_eq!(super::unpack_limit(u64::MAX / 100 + 1), u64::MAX);
+        assert_eq!(super::unpack_limit(u64::MAX), u64::MAX);
+    }
+
+    #[tokio::test]
+    async fn unpack_allows_a_total_of_exactly_the_limit_and_not_one_byte_more() {
+        let one: &[(&str, &str)] = &[("a.stl", "12345")];
+        let two: &[(&str, &str)] = &[("a.stl", "12345"), ("b.stl", "67890")];
+
+        assert_eq!(unpack_files(one, 5).await.unwrap(), vec!["a.stl"]);
+        assert_eq!(internal_error(unpack_files(one, 4).await), TOO_LARGE);
+        assert_eq!(unpack_files(two, 10).await.unwrap(), vec!["a.stl", "b.stl"]);
+        // Each entry fits on its own.
+        assert_eq!(internal_error(unpack_files(two, 9).await), TOO_LARGE);
+    }
+
+    #[tokio::test]
+    async fn unpack_does_not_count_the_bytes_of_a_non_model_entry() {
+        let files = [
+            ("readme.txt", "much longer than the limit"),
+            ("a.stl", "12345"),
+        ];
+
+        assert_eq!(unpack_files(&files, 5).await.unwrap(), vec!["a.stl"]);
+    }
+
+    #[tokio::test]
+    async fn unpack_allows_1000_model_files_and_not_1001() {
+        let names: Vec<String> = (0..1001).map(|index| format!("{index}.stl")).collect();
+        // The non-model entry comes first, so counting it would push the 1000th model over.
+        let mut files = vec![("readme.txt", "")];
+        files.extend(names[..1000].iter().map(|name| (name.as_str(), "")));
+
+        assert_eq!(unpack_files(&files, 0).await.unwrap().len(), 1000);
+
+        files.push((names[1000].as_str(), ""));
+        assert_eq!(internal_error(unpack_files(&files, 0).await), TOO_LARGE);
+    }
+
+    #[tokio::test]
+    async fn download_into_refuses_a_zip_bomb_and_leaves_nothing() {
+        // 80 MiB of zeros deflates to under 100 KiB, which allows about 72 MiB.
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        writer
+            .start_file("bomb.stl", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        let chunk = vec![0; 1024 * 1024];
+        for _ in 0..80 {
+            std::io::Write::write_all(&mut writer, &chunk).unwrap();
+        }
+        let body = writer.finish().unwrap().into_inner();
+        let title = format!("download_into zip bomb {}", std::process::id());
+
+        let result = download_zip(body, &title).await;
+
+        assert_eq!(internal_error(result), TOO_LARGE);
         assert_eq!(leftovers(&title), Vec::<std::path::PathBuf>::new());
     }
 
