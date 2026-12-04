@@ -27,6 +27,8 @@ export const modelSearch = $state({
   freeOnly: false,
   resultsBySite: {} as Record<string, ModelSearchResult[]>,
   statusBySite: {} as Record<string, SiteStatus>,
+  /** Result pages that are already the link of a model in the library. */
+  linkedPages: [] as string[],
 });
 
 // Bumped by every new search and by clearing, so a response that arrives
@@ -52,6 +54,34 @@ export function enabledSites(): ModelSiteInfo[] {
 
 export async function loadSites(api: IModelSearchApi): Promise<void> {
   modelSearch.sites = await api.getSites();
+}
+
+// Never rejects: the badge is a hint, so a failed lookup only leaves it out.
+async function markLinkedPages(
+  api: IModelSearchApi,
+  results: ModelSearchResult[],
+): Promise<void> {
+  if (results.length === 0) {
+    return;
+  }
+
+  const generation = searchGeneration;
+  try {
+    const linked = await api.getLinkedPages(
+      results.map((result) => result.page_url),
+    );
+    if (generation === searchGeneration) {
+      modelSearch.linkedPages = [...modelSearch.linkedPages, ...linked];
+    }
+  } catch (e) {
+    console.error("Could not check which results are in the library", e);
+  }
+}
+
+/** Asks again for the results on screen, which an import since the search may have changed. */
+export async function refreshLinkedPages(api: IModelSearchApi): Promise<void> {
+  modelSearch.linkedPages = [];
+  await markLinkedPages(api, Object.values(modelSearch.resultsBySite).flat());
 }
 
 // Never rejects: a failure becomes the site's status.
@@ -89,6 +119,7 @@ async function fetchPage(
       return true;
     });
     modelSearch.resultsBySite[site] = [...existing, ...fresh];
+    void markLinkedPages(api, fresh);
     modelSearch.statusBySite[site] = {
       state: "done",
       page,
@@ -120,6 +151,7 @@ export async function runSearch(api: IModelSearchApi): Promise<void> {
   modelSearch.submittedText = text;
   modelSearch.resultsBySite = {};
   modelSearch.statusBySite = {};
+  modelSearch.linkedPages = [];
   await Promise.all(enabledSites().map((site) => fetchPage(api, site.site, 1)));
 }
 
@@ -168,6 +200,7 @@ export function clearSearch(): void {
   modelSearch.submittedText = "";
   modelSearch.resultsBySite = {};
   modelSearch.statusBySite = {};
+  modelSearch.linkedPages = [];
 }
 
 /** The cards to show: enabled sites only, in `sites` order, narrowed to free sources when `freeOnly` is on. */

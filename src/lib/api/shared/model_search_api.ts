@@ -37,6 +37,8 @@ export const IModelSearchApi = Symbol("IModelSearchApi");
 export interface IModelSearchApi {
   getSites(): Promise<ModelSiteInfo[]>;
   search(site: string, text: string, page: number): Promise<ModelSearchPage>;
+  /** Which of the result pages `urls` are already the link of a model in the library. */
+  getLinkedPages(urls: string[]): Promise<string[]>;
   /** Downloads and imports `result`; only called for a `direct_import` result. */
   importResult(result: ModelSearchResult): Promise<void>;
 }

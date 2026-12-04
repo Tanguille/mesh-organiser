@@ -8,6 +8,7 @@ use axum::{
 use axum_login::login_required;
 use serde::Deserialize;
 
+use db::model_db;
 use service::{
     AppState, import_service,
     import_state::ImportState,
@@ -31,6 +32,7 @@ pub fn router() -> Router<AppState> {
         "/api/v1",
         Router::new()
             .route("/model_search/sites", get(get_sites))
+            .route("/model_search/linked", post(linked_pages))
             .route("/model_search/{site}", get(search))
             .route("/model_search/{site}/import", post(import_result))
             .route_layer(login_required!(Backend)),
@@ -49,6 +51,27 @@ pub struct ImportParams {
     pub title: String,
     pub page_url: String,
     pub tags: Vec<String>,
+}
+
+#[derive(Deserialize)]
+pub struct LinkedParams {
+    pub urls: Vec<String>,
+}
+
+/// Which of the result pages are already the link of one of the user's models.
+pub async fn linked_pages(
+    CurrentUser(user): CurrentUser,
+    State(app_state): State<AppState>,
+    Json(params): Json<LinkedParams>,
+) -> Result<Response, ApplicationError> {
+    // Every URL is a bound parameter, and SQLite caps how many one statement takes.
+    if params.urls.len() > 10_000 {
+        return Ok((StatusCode::BAD_REQUEST, "more than 10000 urls").into_response());
+    }
+
+    let linked = model_db::get_used_links(&app_state.db, &user, &params.urls).await?;
+
+    Ok(Json(linked).into_response())
 }
 
 pub async fn get_sites(
@@ -89,8 +112,8 @@ pub async fn search(
     Ok(Json(page).into_response())
 }
 
-/// What is out of range in an import request, or `None` when it is in range.
-fn import_params_error(params: &ImportParams) -> Option<&'static str> {
+/// What is out of range in an import request for `site`, or `None` when it is in range.
+fn import_params_error(site: ModelSite, params: &ImportParams) -> Option<&'static str> {
     if params.title.chars().count() > 300 {
         return Some("title is longer than 300 characters");
     }
@@ -100,8 +123,9 @@ fn import_params_error(params: &ImportParams) -> Option<&'static str> {
     if params.tags.iter().any(|tag| tag.chars().count() > 100) {
         return Some("a tag is longer than 100 characters");
     }
-    if !params.page_url.starts_with("https://") {
-        return Some("page_url must be an https URL");
+    // `home_url` ends in the slash that closes the host, so a prefix match pins scheme and host.
+    if !params.page_url.starts_with(site.home_url()) {
+        return Some("page_url must be a page on the site");
     }
 
     None
@@ -115,7 +139,7 @@ pub async fn import_result(
     State(app_state): State<AppState>,
     Json(params): Json<ImportParams>,
 ) -> Result<Response, ApplicationError> {
-    if let Some(error) = import_params_error(&params) {
+    if let Some(error) = import_params_error(site, &params) {
         return Ok((StatusCode::BAD_REQUEST, error).into_response());
     }
 
@@ -157,6 +181,13 @@ mod tests {
     async fn logged_in_app(thingiverse_token: &str) -> (tempfile::TempDir, axum::Router, String) {
         let (dir, app_state) = crate::test_support::app_state().await;
         app_state.configuration.lock().unwrap().thingiverse_token = thingiverse_token.to_string();
+        let (app, cookie) = log_in(app_state).await;
+
+        (dir, app, cookie)
+    }
+
+    /// [`logged_in_app`] over an app state the caller built.
+    async fn log_in(app_state: service::AppState) -> (axum::Router, String) {
         let password = crate::test_support::add_login_user(&app_state).await;
         let app = crate::test_support::with_session(
             crate::controller::auth_controller::login_router().merge(super::router()),
@@ -175,7 +206,7 @@ mod tests {
             .unwrap()
             .to_string();
 
-        (dir, app, cookie)
+        (app, cookie)
     }
 
     fn get(uri: &str, cookie: Option<&str>) -> axum::http::Request<axum::body::Body> {
@@ -209,6 +240,32 @@ mod tests {
             .unwrap()
     }
 
+    fn linked(urls: &[String], cookie: Option<&str>) -> axum::http::Request<axum::body::Body> {
+        let body = serde_json::json!({ "urls": urls });
+        let mut builder = axum::http::Request::post("/api/v1/model_search/linked")
+            .header(axum::http::header::CONTENT_TYPE, "application/json");
+        if let Some(cookie) = cookie {
+            builder = builder.header(axum::http::header::COOKIE, cookie);
+        }
+
+        builder
+            .body(axum::body::Body::from(body.to_string()))
+            .unwrap()
+    }
+
+    async fn add_linked_model(
+        db: &db::db_context::DbContext,
+        user: &db::model::user::User,
+        link: &str,
+    ) {
+        let blob_id = db::blob_db::add_blob(db, link, "stl", 1, None)
+            .await
+            .unwrap();
+        db::model_db::add_model(db, user, link, blob_id, Some(link), None)
+            .await
+            .unwrap();
+    }
+
     async fn send(
         app: &axum::Router,
         request: axum::http::Request<axum::body::Body>,
@@ -233,6 +290,7 @@ mod tests {
             get("/api/v1/model_search/sites", None),
             get("/api/v1/model_search/Printables?text=a&page=1", None),
             import("Printables", "https://www.printables.com/model/123", None),
+            linked(&[], None),
         ] {
             let uri = request.uri().to_string();
             let (status, _) = send(&app, request).await;
@@ -257,6 +315,49 @@ mod tests {
             .unwrap();
         assert_eq!(thingiverse["usable"], serde_json::Value::Bool(true));
         assert!(!body.contains(&token));
+    }
+
+    #[tokio::test]
+    async fn linked_returns_only_the_urls_of_the_logged_in_users_library() {
+        let (_dir, app_state) = crate::test_support::app_state().await;
+        let db = app_state.db.clone();
+        let (app, cookie) = log_in(app_state).await;
+        let alice = db::user_db::get_user_by_email(&db, "alice@example.com")
+            .await
+            .unwrap()
+            .unwrap();
+        let own = String::from("https://makerworld.com/en/models/1");
+        let foreign = String::from("https://makerworld.com/en/models/2");
+        let unused = String::from("https://makerworld.com/en/models/3");
+        add_linked_model(&db, &alice, &own).await;
+        add_linked_model(&db, &db::model::user::User::default(), &foreign).await;
+
+        let (status, body) =
+            send(&app, linked(&[own.clone(), foreign, unused], Some(&cookie))).await;
+
+        assert_eq!(status, axum::http::StatusCode::OK, "{body}");
+        assert_eq!(
+            serde_json::from_str::<Vec<String>>(&body).unwrap(),
+            vec![own]
+        );
+    }
+
+    #[tokio::test]
+    async fn linked_accepts_10000_urls_and_refuses_10001() {
+        let (_dir, app, cookie) = logged_in_app("").await;
+        let mut urls: Vec<String> = (0..10_000)
+            .map(|id| format!("https://makerworld.com/en/models/{id}"))
+            .collect();
+
+        let (status, body) = send(&app, linked(&urls, Some(&cookie))).await;
+
+        assert_eq!(status, axum::http::StatusCode::OK, "{body}");
+        assert_eq!(body, "[]");
+
+        urls.push(String::from("https://makerworld.com/en/models/10000"));
+        let (status, _) = send(&app, linked(&urls, Some(&cookie))).await;
+
+        assert_eq!(status, axum::http::StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]
@@ -318,6 +419,20 @@ mod tests {
         .await;
 
         assert_eq!(status, axum::http::StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn import_with_a_page_url_off_the_site_is_a_bad_request() {
+        let (_dir, app, cookie) = logged_in_app("").await;
+
+        for page_url in [
+            "https://example.com/en/models/123",
+            "https://makerworld.com.evil.test/x",
+        ] {
+            let (status, _) = send(&app, import("MakerWorld", page_url, Some(&cookie))).await;
+
+            assert_eq!(status, axum::http::StatusCode::BAD_REQUEST, "{page_url}");
+        }
     }
 
     #[tokio::test]

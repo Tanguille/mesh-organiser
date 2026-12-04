@@ -26,6 +26,10 @@ export class TauriModelSearchApi implements IModelSearchApi {
     return await invoke("search_model_site", { site, text, page });
   }
 
+  async getLinkedPages(urls: string[]): Promise<string[]> {
+    return await invoke("get_linked_pages", { urls });
+  }
+
   async importResult(result: ModelSearchResult): Promise<void> {
     const download = await invoke<DownloadResult>("download_search_result", {
       site: result.site,

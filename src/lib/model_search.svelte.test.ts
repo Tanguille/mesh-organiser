@@ -4,6 +4,8 @@
  * own site, a newer search drops the older one's late answers, paging only
  * asks sites with more results, toggling a site hides or restores what it
  * already returned, and "free only" narrows each card to its free sources.
+ * Library links are looked up per fetched page and added to the earlier ones,
+ * and a lookup answered after a new search or a clear is dropped.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -79,6 +81,9 @@ function fakeApi(
   return {
     getSites: vi.fn(),
     search: vi.fn(search),
+    getLinkedPages: vi.fn<(urls: string[]) => Promise<string[]>>(() =>
+      Promise.resolve([]),
+    ),
     importResult: vi.fn(),
   };
 }
@@ -263,5 +268,46 @@ describe("model search state", () => {
     expect(visibleResults()).toEqual([
       { primary: freeShared, sources: [freeShared] },
     ]);
+  });
+
+  it("looks up only the loaded page's links and adds them to the earlier ones", async () => {
+    modelSearch.sites = [siteInfo("A")];
+    const api = fakeApi((site, _text, pageNumber) =>
+      Promise.resolve(page([result(site, `${pageNumber}`)], pageNumber === 1)),
+    );
+    api.getLinkedPages.mockImplementation((urls) => Promise.resolve(urls));
+    modelSearch.text = "benchy";
+    await runSearch(api);
+
+    await loadMore(api);
+
+    expect(api.getLinkedPages).toHaveBeenLastCalledWith([
+      "https://a.example/2",
+    ]);
+    await vi.waitFor(() =>
+      expect(modelSearch.linkedPages).toEqual([
+        "https://a.example/1",
+        "https://a.example/2",
+      ]),
+    );
+  });
+
+  it.each([
+    ["a new search", runSearch],
+    ["clearing", clearSearch],
+  ])("drops a library lookup answered after %s", async (_case, replace) => {
+    modelSearch.sites = [siteInfo("A")];
+    const lookup = deferred<string[]>();
+    const api = fakeApi(() => Promise.resolve(page([result("A", "1")])));
+    api.getLinkedPages.mockReturnValueOnce(lookup.promise);
+    modelSearch.text = "benchy";
+    await runSearch(api);
+    expect(api.getLinkedPages).toHaveBeenCalledTimes(1);
+    await replace(api);
+
+    lookup.resolve(["https://a.example/old"]);
+    await lookup.promise;
+
+    expect(modelSearch.linkedPages).toEqual([]);
   });
 });

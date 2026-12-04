@@ -1,5 +1,7 @@
 //! Printables' GraphQL API: search, and the files of a model with their download links.
 
+use std::path::Path;
+
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::json;
 
@@ -36,14 +38,17 @@ query ($query: String!, $limit: Int!, $offset: Int!) {
   }
 }";
 
-const FILES: &str = "query ($id: ID!) { print(id: $id) { stls { id name } } }";
+const FILES: &str = "
+query ($id: ID!) {
+  print(id: $id) { stls { id name } gcodes { id name } otherFiles { id name } }
+}";
 
 const DOWNLOAD_LINK: &str = "
-mutation ($id: ID!, $printId: ID!) {
+mutation ($id: ID!, $printId: ID!, $fileType: DownloadFileTypeEnum!) {
   getDownloadLink(
     id: $id
     printId: $printId
-    fileType: stl
+    fileType: $fileType
     source: model_detail
   ) {
     ok
@@ -113,12 +118,18 @@ struct PrintData {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Print {
-    stls: Vec<Stl>,
+    /// The mesh files, whatever their format.
+    stls: Vec<File>,
+    #[serde(default)]
+    gcodes: Vec<File>,
+    #[serde(default)]
+    other_files: Vec<File>,
 }
 
 #[derive(Deserialize)]
-struct Stl {
+struct File {
     id: String,
     name: String,
 }
@@ -201,22 +212,22 @@ pub async fn files(api_base: &str, id: &str) -> Result<Vec<RemoteFile>, ServiceE
         .print
         .ok_or_else(|| ServiceError::InternalError(String::from("Model not found")))?;
     // Only importable files get a link, so no link is requested for a file the import would skip.
-    let importable: Vec<Stl> = print
-        .stls
-        .into_iter()
-        .filter(|stl| {
-            crate::import_service::is_supported_extension(std::path::Path::new(&stl.name))
-        })
-        .collect();
+    let mut wanted = of_kind("stl", print.stls, super::is_model_file);
+    wanted.extend(of_kind("gcode", print.gcodes, super::is_model_file));
+    if wanted.is_empty() {
+        // A zip-only model keeps its archive under "other files".
+        wanted = of_kind("other", print.other_files, super::is_archive);
+    }
 
-    let results = run_bounded(importable, super::MAX_CONCURRENT_DOWNLOADS, |stl| {
+    let results = run_bounded(wanted, super::MAX_CONCURRENT_DOWNLOADS, |(kind, file)| {
         let api_base = api_base.to_string();
         let print_id = print_id.clone();
         async move {
-            let url = download_link(&api_base, &stl.id, &print_id).await?;
+            let variables = json!({ "id": file.id, "printId": print_id, "fileType": kind });
+            let url = download_link(&api_base, variables).await?;
 
             Ok(RemoteFile {
-                name: stl.name,
+                name: file.name,
                 url,
             })
         }
@@ -226,17 +237,24 @@ pub async fn files(api_base: &str, id: &str) -> Result<Vec<RemoteFile>, ServiceE
     results.into_iter().collect()
 }
 
+/// The `files` whose name passes `accepts`, each paired with its `DownloadFileTypeEnum` value.
+fn of_kind(
+    kind: &'static str,
+    files: Vec<File>,
+    accepts: fn(&Path) -> bool,
+) -> Vec<(&'static str, File)> {
+    files
+        .into_iter()
+        .filter(|file| accepts(Path::new(&file.name)))
+        .map(|file| (kind, file))
+        .collect()
+}
+
 async fn download_link(
     api_base: &str,
-    file_id: &str,
-    print_id: &str,
+    variables: serde_json::Value,
 ) -> Result<String, ServiceError> {
-    let data: LinkData = graphql(
-        api_base,
-        DOWNLOAD_LINK,
-        json!({ "id": file_id, "printId": print_id }),
-    )
-    .await?;
+    let data: LinkData = graphql(api_base, DOWNLOAD_LINK, variables).await?;
 
     into_link(data.get_download_link)
 }
@@ -408,6 +426,96 @@ mod tests {
             files[0].url,
             "https://files.printables.com/media/prints/3161/stls/123914_1f1d8ca1-252a-4770-846f-52f1208d193d/3dbenchy.stl"
         );
+    }
+
+    /// The `(name, url)` pairs of `files` for a model whose files are `print`, sorted by name.
+    /// `links` lists `(file id, fileType, expected link requests)`; each link ends in its file id.
+    async fn linked_files(print: &str, links: &[(&str, &str, u64)]) -> Vec<(String, String)> {
+        let server = wiremock::MockServer::start().await;
+        mount_graphql(
+            &server,
+            "stls",
+            &format!(r#"{{"data":{{"print":{print}}}}}"#),
+            1,
+        )
+        .await;
+        for &(id, file_type, calls) in links {
+            let link = format!("https://files.printables.com/{id}");
+            wiremock::Mock::given(wiremock::matchers::method("POST"))
+                .and(wiremock::matchers::body_string_contains("getDownloadLink"))
+                .and(wiremock::matchers::body_partial_json(serde_json::json!({
+                    "variables": { "id": id, "printId": "3161", "fileType": file_type }
+                })))
+                .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(
+                    serde_json::json!({
+                        "data": { "getDownloadLink": { "ok": true, "output": { "link": link } } }
+                    }),
+                ))
+                .expect(calls)
+                .mount(&server)
+                .await;
+        }
+
+        let mut files: Vec<(String, String)> = super::files(&server.uri(), "3161")
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|file| (file.name, file.url))
+            .collect();
+        files.sort();
+
+        files
+    }
+
+    fn linked(name: &str, id: &str) -> (String, String) {
+        (
+            String::from(name),
+            format!("https://files.printables.com/{id}"),
+        )
+    }
+
+    #[tokio::test]
+    async fn files_links_meshes_and_gcode_with_their_file_type_and_not_the_zip_beside_them() {
+        let files = linked_files(
+            r#"{"stls":[{"id":"1","name":"a.stl"}],"gcodes":[{"id":"2","name":"b.gcode"}],"otherFiles":[{"id":"3","name":"source.zip"}]}"#,
+            &[("1", "stl", 1), ("2", "gcode", 1), ("3", "other", 0)],
+        )
+        .await;
+
+        assert_eq!(files, vec![linked("a.stl", "1"), linked("b.gcode", "2")]);
+    }
+
+    #[tokio::test]
+    async fn files_of_a_gcode_only_model_does_not_link_the_zip() {
+        let files = linked_files(
+            r#"{"stls":[],"gcodes":[{"id":"2","name":"b.gcode"}],"otherFiles":[{"id":"3","name":"source.zip"}]}"#,
+            &[("2", "gcode", 1), ("3", "other", 0)],
+        )
+        .await;
+
+        assert_eq!(files, vec![linked("b.gcode", "2")]);
+    }
+
+    #[tokio::test]
+    async fn files_of_a_zip_only_model_links_the_zip_as_other() {
+        let files = linked_files(
+            r#"{"stls":[{"id":"1","name":"manual.pdf"}],"gcodes":[],"otherFiles":[{"id":"3","name":"pack.zip"},{"id":"4","name":"notes.pdf"}]}"#,
+            &[("1", "stl", 0), ("3", "other", 1), ("4", "other", 0)],
+        )
+        .await;
+
+        assert_eq!(files, vec![linked("pack.zip", "3")]);
+    }
+
+    #[tokio::test]
+    async fn files_skips_binary_gcode() {
+        let files = linked_files(
+            r#"{"stls":[],"gcodes":[{"id":"2","name":"b.bgcode"},{"id":"5","name":"c.gcode"}]}"#,
+            &[("2", "gcode", 0), ("5", "gcode", 1)],
+        )
+        .await;
+
+        assert_eq!(files, vec![linked("c.gcode", "5")]);
     }
 
     #[tokio::test]

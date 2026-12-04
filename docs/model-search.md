@@ -27,7 +27,7 @@ Notes per site:
 
 - The app asks every site for 20 results per page (`PAGE_SIZE`). Makeronline always returns 50.
 - VoxelShare and Sketchfab report no total. VoxelShare assumes there is another page when a page comes back full. Sketchfab uses its `next` cursor.
-- Nexprint and Makeronline report the licence as an integer code with no published mapping, so their cards show no licence. The page link shows it.
+- Nexprint and Makeronline report the licence as an integer code. The names come from the lists in each site's own web app (`license_name` in `nexprint.rs` and `makeronline.rs`; the two numberings differ). A code outside the list shows no licence.
 - Every request sends `User-Agent: mesh-organiser/<version>`, and only when the user submits a search. There is no search-as-you-type, so third-party rate limits are respected. Thingiverse allows 300 requests per 5 minutes.
 
 ### Credentials
@@ -47,7 +47,7 @@ When a site turns a key down, only that site's chip fails, with "{site} rejected
 - **Direct import** (Printables, Thingiverse): the card's **Import** button downloads every importable file of the model into a fresh temporary folder named after the title. It then imports that folder through the same path as a slicer deep link (`importRemoteFiles`). The result is one group named after the title, with the page URL as every model's link and the site's tags as labels. Like a deep link, this follows the **Open slicer after importing from website** setting (`open_slicer_on_remote_model_import`), so with that setting on a direct import also opens the slicer. With an online account, the folder is uploaded to the server and grouped there.
 - **Open page** (every other site): the site only lets a logged-in browser download. The card's **Open page** button opens the model in the built-in browser. When you download there, the existing download capture imports the file. On the web build the page opens in a new tab.
 
-Downloads only go to the site's own file hosts (`DOWNLOAD_HOSTS`) over https, and redirects to other hosts are refused. A model whose only files are archives imports nothing ("No importable files"), because a folder import skips zips. Use **Open page** for those.
+Downloads only go to the site's own file hosts (`DOWNLOAD_HOSTS`) over https, and redirects to other hosts are refused. A model with no importable file but a zip (on Printables, under "other files") gets the zip downloaded and its model files unpacked into the same group; folders inside the zip are flattened. A zip next to model files is not downloaded. A model with neither imports nothing ("No importable files"); use **Open page** for it.
 
 ## One card per model
 
@@ -59,6 +59,10 @@ Downloads only go to the site's own file hosts (`DOWNLOAD_HOSTS`) over https, an
 - **Free only** drops the paid sources of a card, drops cards with no free source left, and picks the primary source again.
 
 Limit: an author who uses a different name per site ("Prusa Research" on one, "Prusa3D" on another) is not merged, and shows as two cards. A missed merge only costs an extra card, while a wrong merge would hide a model. Looser matching (fuzzy author match, or a file hash after download) is a possible follow-up.
+
+### In library
+
+A card shows **In library** when the page URL of one of its sources is already the link of a model in the library (`model_db::get_used_links`; trashed models don't count). Desktop asks the local database, and the web build and online accounts ask the server (`POST /api/v1/model_search/linked`). The match is exact, so a link typed by hand in another form, or a Printables slug that changed since the import, is not recognised.
 
 ## Adding a site
 
@@ -104,11 +108,11 @@ Checked on 2026-12-03. On that date, `cargo test -p service model_search -- --ig
 | --- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | U1  | Thingiverse: the app token from `thingiverse.com/apps/create` works as `Authorization: Bearer`. | **Not verified: needs the user's credentials.** Check: `THINGIVERSE_TOKEN=… cargo test -p service -- --ignored live_thingiverse` passes. If it returns "Thingiverse rejected the credentials", the settings text has to ask for an OAuth access token instead.                                                                                                                                  |
 | U2  | Thingiverse: `direct_url` on `cdn.thingiverse.com` downloads without the token.                 | **Not verified: needs the user's credentials.** Check: take a `direct_url` from `GET https://api.thingiverse.com/things/{id}/files` (with the token), then `curl -sS -o /dev/null -w '%{http_code}\n' <direct_url>` without the token. `200` keeps the code. Anything else: emit `download_url` and send the bearer header with the download (the `ponytail:` comment on `thingiverse::files`). |
-| U3  | Thingiverse: live search hits carry every `thing_schema` field.                                 | **Not verified: needs the user's credentials.** The code is already safe either way: every field except `id` and `name` is optional in the response struct. Check that the live test's first result has an author, a thumbnail and an https page URL.                                                                                                                                           |
+| U3  | Thingiverse: live search hits carry every `thing_schema` field.                                 | **Not verified: needs the user's credentials.** The code is already safe either way: every field except `id` and `name` is optional in the response struct. Check that the live test's first result has an author and a thumbnail.                                                                                                                                                              |
 | U4  | MyMiniFactory: a `licenses[]` entry of type `store` with value `true` marks a paid model.       | **Not verified: needs the user's credentials.** Check: search a known paid model with `MYMINIFACTORY_API_KEY` set and confirm it comes back with `free: false`, while a free one comes back `true`. If not, `free` stays `true` for every result.                                                                                                                                               |
 | U5  | Cults3D: `creationsSearchBatch` accepts `offset`.                                               | **Not verified: needs the user's credentials.** Check: with `CULTS3D_USERNAME` and `CULTS3D_API_KEY` set, search page 2 (`offset: 20`) and confirm it returns results that differ from page 1. If the API rejects the argument, drop it from the query and return `has_more: false`.                                                                                                            |
 | U6  | Printables: `fileType: stl` also fetches the 3MF/STEP/OBJ entries of `stls`.                    | **Resolved: yes.** `getDownloadLink` for model 1779532, file 7412880 (`helmet with visor.3mf`) with `fileType: "stl"` returned `ok: true` and a `files.printables.com/…/helmet-with-visor.3mf` link. A plain `curl` of that link returned `200` and 2,969,139 bytes. First checked at the Wave 1 gate and checked again on 2026-12-03.                                                          |
-| U7  | Nexprint `licenseType` and Makeronline `license` are integer codes with no published mapping.   | **Not verified: needs a manual comparison with the model pages (both sites are keyless).** No mapping turned up, so those two sites show no licence on the card, and the page link shows it. Check: for a few results of each site, compare the code with the licence the model page displays, and map the codes that agree.                                                                    |
+| U7  | Nexprint `licenseType` and Makeronline `license` are integer codes with no published mapping.   | **Resolved: both mappings are in the sites' own JavaScript.** Nexprint's enum (0–7) is in an i18n bundle, and Makeronline's list (1–8) is in the model page bundle. On 2026-12-04 four model pages per site showed the licence the code stands for (Nexprint 0, 2, 6, 7; Makeronline 1, 6, 7, 8).                                                                                               |
 
 ## End-to-end checks
 
@@ -136,7 +140,7 @@ When a live test fails, these show what the site returns today. They are the pro
 curl -sS -X POST https://api.printables.com/graphql/ -H 'content-type: application/json' --data \
  '{"query":"query($q:String!){ result: searchPrints2(query:$q, limit:2, offset:0){ totalCount items { id name slug user { publicUsername } license { name } tags { name } } } }","variables":{"q":"benchy"}}'
 curl -sS -X POST https://api.printables.com/graphql/ -H 'content-type: application/json' --data \
- '{"query":"query($id:ID!){ print(id:$id){ id name stls { id name fileSize } } }","variables":{"id":"3161"}}'
+ '{"query":"query($id:ID!){ print(id:$id){ id name stls { id name fileSize } gcodes { id name } otherFiles { id name } } }","variables":{"id":"3161"}}'
 curl -sS -X POST https://api.printables.com/graphql/ -H 'content-type: application/json' --data \
  '{"query":"mutation($id:ID!,$printId:ID!,$fileType:DownloadFileTypeEnum!,$source:DownloadSourceEnum!){ getDownloadLink(id:$id, printId:$printId, fileType:$fileType, source:$source){ ok output { link } } }","variables":{"id":"49068","printId":"3161","fileType":"stl","source":"model_detail"}}'
 
@@ -176,10 +180,7 @@ API documents for the sites with a published API:
 
 ## Deferred
 
-- An "In library" badge on results whose page URL is already the link of a model (needs a link lookup in `model_db`).
-- Unpacking zip-only models on direct import.
-- MyMiniFactory and Sketchfab downloads through an in-app OAuth login.
+- Direct import for the sites that only let a logged-in user download (MakerWorld, MyMiniFactory, Creality Cloud, Nexprint, Makeronline, VoxelShare). It needs the user's own login for each site. Sketchfab downloads are glTF/USDZ, which the app cannot import.
 - Looser cross-site matching (author name differences, file hashes).
-- Licence names for Nexprint and Makeronline (U7).
 - A demo-mode implementation of `IModelSearchApi`.
 - The sites under "Sites left out".

@@ -26,7 +26,6 @@ struct Hit {
     name: String,
     creator: Option<Creator>,
     thumbnail: Option<String>,
-    public_url: Option<String>,
     license: Option<String>,
     #[serde(default)]
     tags: Vec<Tag>,
@@ -74,19 +73,15 @@ pub async fn search(
 }
 
 fn to_result(hit: Hit) -> SearchResult {
-    let page_url = hit
-        .public_url
-        .as_deref()
-        .and_then(super::https_url)
-        .unwrap_or_else(|| format!("https://www.thingiverse.com/thing:{}", hit.id));
-
     SearchResult {
         site: ModelSite::Thingiverse,
         id: hit.id.to_string(),
         title: hit.name,
         author: hit.creator.map(|creator| creator.name),
         thumbnail_url: hit.thumbnail.as_deref().and_then(super::https_url),
-        page_url,
+        // Built here rather than taken from the hit: the web import only accepts a page on
+        // `ModelSite::home_url`.
+        page_url: format!("https://www.thingiverse.com/thing:{}", hit.id),
         license: hit.license.filter(|license| !license.is_empty()),
         free: true,
         tags: hit.tags.into_iter().map(|tag| tag.name).collect(),
@@ -117,9 +112,10 @@ pub async fn files(api_base: &str, id: &str, token: &str) -> Result<Vec<RemoteFi
 
 #[cfg(test)]
 mod tests {
-    /// One hit shaped like the API document's `thing_schema`.
+    /// One hit shaped like the API document's `thing_schema`. Its `public_url` is off the site on
+    /// purpose: `page_url` must come from the id.
     const SEARCH_FIXTURE: &str = r#"{"total":45,"hits":[
-        {"id":2194278,"name":"Phone Stand","url":"https://api.thingiverse.com/things/2194278","public_url":"https://www.thingiverse.com/thing:2194278","thumbnail":"https://cdn.thingiverse.com/renders/aa/bb/phone_stand_thumb_medium.jpg","creator":{"id":1,"name":"maker_one","public_url":"https://www.thingiverse.com/maker_one"},"is_private":false,"is_purchased":false,"is_published":true,"license":"Creative Commons - Attribution","tags":[{"name":"phone","tag":"phone"},{"name":"stand","tag":"stand"}]}
+        {"id":2194278,"name":"Phone Stand","url":"https://api.thingiverse.com/things/2194278","public_url":"https://example.com/thing:2194278","thumbnail":"https://cdn.thingiverse.com/renders/aa/bb/phone_stand_thumb_medium.jpg","creator":{"id":1,"name":"maker_one","public_url":"https://www.thingiverse.com/maker_one"},"is_private":false,"is_purchased":false,"is_published":true,"license":"Creative Commons - Attribution","tags":[{"name":"phone","tag":"phone"},{"name":"stand","tag":"stand"}]}
     ]}"#;
 
     #[tokio::test]

@@ -15,6 +15,18 @@ import {
   type ImportedModelsSet,
 } from "../shared/tauri_import_api";
 
+/** Asks the server's library, which the web build and an online account share. */
+export async function requestLinkedPages(
+  requestApi: IServerRequestApi,
+  urls: string[],
+): Promise<string[]> {
+  return await requestApi.request<string[]>(
+    "/model_search/linked",
+    HttpMethod.POST,
+    { urls },
+  );
+}
+
 export class WebModelSearchApi implements IModelSearchApi {
   private requestApi: IServerRequestApi;
 
@@ -40,6 +52,10 @@ export class WebModelSearchApi implements IModelSearchApi {
       `/model_search/${encodeURIComponent(site)}?${query}`,
       HttpMethod.GET,
     );
+  }
+
+  async getLinkedPages(urls: string[]): Promise<string[]> {
+    return await requestLinkedPages(this.requestApi, urls);
   }
 
   // The server downloads and imports inside this one request, so the import

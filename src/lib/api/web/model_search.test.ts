@@ -1,7 +1,7 @@
 /**
- * Tests for WebModelSearchApi: the url `search` sends to the web server's
- * /model_search routes, and the shared importState `importResult` leaves
- * behind, which the import page renders from.
+ * Tests for WebModelSearchApi: the requests `search` and `getLinkedPages` send
+ * to the web server's /model_search routes, and the shared importState
+ * `importResult` leaves behind, which the import page renders from.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -62,6 +62,18 @@ describe("WebModelSearchApi", () => {
 
     expect(request.mock.calls).toEqual([
       ["/model_search/Printables?text=a+b&page=2", HttpMethod.GET],
+    ]);
+  });
+
+  it("getLinkedPages POSTs the urls and returns the server's linked ones", async () => {
+    const request = vi.fn().mockResolvedValue([result.page_url]);
+    const api = createApi(request);
+    const urls = [result.page_url, "https://www.printables.com/model/456"];
+
+    await expect(api.getLinkedPages(urls)).resolves.toEqual([result.page_url]);
+
+    expect(request.mock.calls).toEqual([
+      ["/model_search/linked", HttpMethod.POST, { urls }],
     ]);
   });
 

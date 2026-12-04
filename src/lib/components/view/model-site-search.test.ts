@@ -5,7 +5,9 @@
  * in the built-in browser, and never opens a non-https URL; a failed site and a
  * site without its API key show it on their chip; "Free only" hides paid cards,
  * "Load more" asks for the next page, and a search with every site disabled
- * says so.
+ * says so. A card with any source already linked in the library says
+ * "In library": a failed lookup only leaves the badge out, a new search drops
+ * the old links, and a remount with kept results asks again.
  */
 
 import {
@@ -79,12 +81,20 @@ function fakeApi(
   return {
     getSites: vi.fn().mockResolvedValue(sites),
     search: vi.fn(search),
+    getLinkedPages: vi.fn<(urls: string[]) => Promise<string[]>>(() =>
+      Promise.resolve([]),
+    ),
     importResult: vi.fn().mockResolvedValue(undefined),
   };
 }
 
 function onePage(results: ModelSearchResult[]) {
   return () => Promise.resolve({ results, total: null, has_more: false });
+}
+
+// The title is a direct child of its card.
+function cardOf(title: string): HTMLElement {
+  return screen.getByText(title).parentElement!;
 }
 
 const browser = { openInternalBrowser: vi.fn().mockResolvedValue(undefined) };
@@ -247,4 +257,87 @@ it("says no sites are enabled, not that there are no results, when every site is
 
   expect(await screen.findByText("No sites enabled")).toBeTruthy();
   expect(screen.queryByText("No results")).toBeNull();
+});
+
+it("marks only the card of a linked page as In library", async () => {
+  const api = fakeApi(
+    [siteInfo("A")],
+    onePage([result("A", "1"), result("A", "2")]),
+  );
+  api.getLinkedPages.mockResolvedValue(["https://a.example/1"]);
+
+  await renderAndSearch(api);
+
+  await screen.findByText("In library");
+  expect(cardOf("Model 1").textContent).toContain("In library");
+  expect(cardOf("Model 2").textContent).not.toContain("In library");
+});
+
+it("marks a merged card whose non-primary source is linked", async () => {
+  const shared = { title: "Shared Benchy", author: "maker" };
+  const api = fakeApi([siteInfo("A"), siteInfo("B")], (site) =>
+    Promise.resolve({
+      results: [result(site, "1", shared)],
+      total: null,
+      has_more: false,
+    }),
+  );
+  // A's listing is the card's primary; only B's is in the library.
+  api.getLinkedPages.mockImplementation((urls) =>
+    Promise.resolve(urls.filter((url) => url === "https://b.example/1")),
+  );
+
+  await renderAndSearch(api);
+
+  await screen.findByText("In library");
+  expect(screen.getAllByText("Shared Benchy")).toHaveLength(1);
+});
+
+it("keeps the results, without a badge, when the library lookup fails", async () => {
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  const api = fakeApi([siteInfo("A")], onePage([result("A", "1")]));
+  const failure = new Error("lookup failed");
+  api.getLinkedPages.mockRejectedValue(failure);
+
+  await renderAndSearch(api);
+
+  await waitFor(() =>
+    expect(consoleError).toHaveBeenCalledWith(
+      "Could not check which results are in the library",
+      failure,
+    ),
+  );
+  // The chip counts the site as answered, not failed.
+  expect(screen.queryByRole("button", { name: "A name · 1" })).not.toBeNull();
+  expect(screen.queryByText("Model 1")).not.toBeNull();
+  expect(screen.queryByText("In library")).toBeNull();
+  consoleError.mockRestore();
+});
+
+it("drops the old linked pages on a new search", async () => {
+  const api = fakeApi([siteInfo("A")], onePage([result("A", "1")]));
+  api.getLinkedPages.mockResolvedValueOnce(["https://a.example/1"]);
+  await renderAndSearch(api);
+  await screen.findByText("In library");
+
+  await fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+  await waitFor(() => expect(api.getLinkedPages).toHaveBeenCalledTimes(2));
+  await screen.findByText("Model 1");
+  expect(screen.queryByText("In library")).toBeNull();
+});
+
+it("asks again when remounted with kept results, showing a link added since", async () => {
+  const api = fakeApi([siteInfo("A")], onePage([result("A", "1")]));
+  await renderAndSearch(api);
+  await screen.findByText("Model 1");
+  expect(screen.queryByText("In library")).toBeNull();
+  cleanup();
+  api.getLinkedPages.mockResolvedValue(["https://a.example/1"]);
+
+  render(ModelSiteSearch, { api });
+
+  expect(await screen.findByText("In library")).toBeTruthy();
+  expect(api.getLinkedPages).toHaveBeenLastCalledWith(["https://a.example/1"]);
+  expect(api.search).toHaveBeenCalledTimes(1);
 });

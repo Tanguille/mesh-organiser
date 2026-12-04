@@ -25,6 +25,7 @@
     loadMore,
     loadSites,
     modelSearch,
+    refreshLinkedPages,
     runSearch,
     searchErrorMessage,
     toggleSite,
@@ -41,6 +42,7 @@
 
   const cards = $derived(visibleResults());
   const enabled = $derived(enabledSites());
+  const linkedPages = $derived(new Set(modelSearch.linkedPages));
   const siteNames = $derived(
     new Map(modelSearch.sites.map((site) => [site.site, site.name])),
   );
@@ -60,7 +62,11 @@
     ),
   );
 
-  onMount(() => loadSites(api));
+  onMount(() => {
+    void loadSites(api);
+    // The search view is remounted after an import, with its results kept.
+    void refreshLinkedPages(api);
+  });
 
   function chipLabel(site: ModelSiteInfo): string {
     const state = modelSearch.statusBySite[site.site]?.state;
@@ -181,6 +187,9 @@
                 {/if}
                 {#if !primary.free}
                   <Badge>Paid</Badge>
+                {/if}
+                {#if card.sources.some( (source) => linkedPages.has(source.page_url) )}
+                  <Badge>In library</Badge>
                 {/if}
               </div>
               <div class="flex flex-row flex-wrap gap-1">

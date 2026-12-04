@@ -10,9 +10,12 @@ use std::{
     time::Duration,
 };
 
+use async_zip::tokio::read::seek::ZipFileReader;
+use libmeshthumbnail::path_ext::matches_ext;
 use reqwest::{Client, Url, redirect};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use strum::IntoEnumIterator as _;
+use tokio_util::compat::FuturesAsyncReadCompatExt as _;
 
 use crate::{
     Configuration,
@@ -328,16 +331,9 @@ async fn download_files(
     allowed_hosts: &[&str],
     title: &str,
 ) -> Result<DownloadResult, ServiceError> {
-    // ponytail: archives are skipped, so a zip-only model imports nothing; unpack them here when a
-    // site that mostly ships zips gets direct import.
-    let files: Vec<RemoteFile> = files
-        .into_iter()
-        .filter(|file| import_service::is_supported_extension(Path::new(&file.name)))
-        .collect();
+    let files = importable_files(files);
     if files.is_empty() {
-        return Err(ServiceError::InternalError(String::from(
-            "No importable files",
-        )));
+        return Err(no_importable_files());
     }
     if !files
         .iter()
@@ -356,8 +352,34 @@ async fn download_files(
     })
 }
 
-/// Downloads `files` into a new directory named after `title` and returns it. On any failure
-/// nothing is left behind, so a partial model is never imported.
+/// Whether `path` is a model file the app can import. Binary G-code passes the importer's `gcode`
+/// suffix match, but nothing in the app reads it.
+fn is_model_file(path: &Path) -> bool {
+    import_service::is_supported_extension(path) && !matches_ext(path, "bgcode")
+}
+
+fn is_archive(path: &Path) -> bool {
+    import_service::is_importable_upload(path) && !import_service::is_supported_extension(path)
+}
+
+/// The model files among `files`. Archives count only when there are none, so a source-file zip
+/// offered next to the models is not downloaded.
+fn importable_files(files: Vec<RemoteFile>) -> Vec<RemoteFile> {
+    let (models, others): (Vec<RemoteFile>, Vec<RemoteFile>) = files
+        .into_iter()
+        .partition(|file| is_model_file(Path::new(&file.name)));
+    if !models.is_empty() {
+        return models;
+    }
+
+    others
+        .into_iter()
+        .filter(|file| is_archive(Path::new(&file.name)))
+        .collect()
+}
+
+/// Downloads `files` into a new directory named after `title`, unpacks any archive, and returns
+/// the directory. On any failure nothing is left behind, so a partial model is never imported.
 async fn download_into(
     client: &Client,
     files: Vec<RemoteFile>,
@@ -367,13 +389,7 @@ async fn download_into(
     let directory = temp_dir.join(directory_name(title));
     fs::create_dir_all(&directory)?;
 
-    let results = run_bounded(files, MAX_CONCURRENT_DOWNLOADS, |file| {
-        let client = client.clone();
-        let directory = directory.clone();
-        async move { download_file(&client, file, &directory).await }
-    })
-    .await;
-    if let Some(error) = results.into_iter().find_map(Result::err) {
+    if let Err(error) = fill_directory(client, files, &directory).await {
         // The temp dir holds only this download; a leftover would be reaped later anyway.
         let _ = fs::remove_dir_all(&temp_dir);
 
@@ -383,7 +399,73 @@ async fn download_into(
     Ok(directory)
 }
 
-/// Downloads one file into `directory` under an importable name.
+async fn fill_directory(
+    client: &Client,
+    files: Vec<RemoteFile>,
+    directory: &Path,
+) -> Result<(), ServiceError> {
+    let results = run_bounded(files, MAX_CONCURRENT_DOWNLOADS, |file| {
+        let client = client.clone();
+        let directory = directory.to_path_buf();
+        async move { download_file(&client, file, &directory).await }
+    })
+    .await;
+    let saved: Vec<PathBuf> = results.into_iter().collect::<Result<_, _>>()?;
+
+    // A directory import skips archives, so their models are unpacked next to them. One at a
+    // time, so two entries with the same name can't claim the same target.
+    for archive in saved
+        .iter()
+        .filter(|path| !import_service::is_supported_extension(path))
+    {
+        unpack(archive, directory).await?;
+        fs::remove_file(archive)?;
+    }
+    if fs::read_dir(directory)?.next().is_none() {
+        return Err(no_importable_files());
+    }
+
+    Ok(())
+}
+
+/// Extracts the model files of the zip at `archive` into `directory`. Only an entry's file name is
+/// used, so no entry path can lead out of `directory`.
+async fn unpack(archive: &Path, directory: &Path) -> Result<(), ServiceError> {
+    let reader = tokio::io::BufReader::new(tokio::fs::File::open(archive).await?);
+    let mut zip = ZipFileReader::with_tokio(reader).await?;
+
+    for index in 0..zip.file().entries().len() {
+        let entry = zip.reader_with_entry(index).await?;
+        // Lossy, so an old zip with a non-UTF-8 name doesn't fail the whole import.
+        let entry_name = String::from_utf8_lossy(entry.entry().filename().as_bytes());
+        let Some(name) = model_entry_name(&entry_name) else {
+            continue;
+        };
+        let target = export_service::ensure_unique_file(directory, &name);
+        let mut file = tokio::fs::File::create(target).await?;
+        tokio::io::copy(&mut entry.compat(), &mut file).await?;
+    }
+
+    Ok(())
+}
+
+/// The name to save a zip entry under, or `None` when it is not a model file.
+fn model_entry_name(entry: &str) -> Option<String> {
+    // A directory entry ends in a separator, which leaves an empty last segment.
+    let name = entry.rsplit(['/', '\\']).next()?;
+    // `._name` is the metadata macOS puts next to every file it zips.
+    if name.starts_with("._") || !is_model_file(Path::new(name)) {
+        return None;
+    }
+
+    Some(cleanse_evil_from_name(name))
+}
+
+fn no_importable_files() -> ServiceError {
+    ServiceError::InternalError(String::from("No importable files"))
+}
+
+/// Downloads one file into `directory` under an importable name, and returns where it landed.
 ///
 /// The download helper names the file from the response (Content-Disposition, else the last URL
 /// segment), which can lack the extension `file.name` has; the directory import would then skip
@@ -392,16 +474,17 @@ async fn download_file(
     client: &Client,
     file: RemoteFile,
     directory: &Path,
-) -> Result<(), ServiceError> {
+) -> Result<PathBuf, ServiceError> {
     let (saved, _) =
         download_file_service::download_file_to_dir(client, &file.url, directory).await?;
-    if !import_service::is_supported_extension(&saved) {
-        let renamed =
-            export_service::ensure_unique_file(directory, &cleanse_evil_from_name(&file.name));
-        fs::rename(&saved, renamed)?;
+    if import_service::is_importable_upload(&saved) {
+        return Ok(saved);
     }
+    let renamed =
+        export_service::ensure_unique_file(directory, &cleanse_evil_from_name(&file.name));
+    fs::rename(&saved, &renamed)?;
 
-    Ok(())
+    Ok(renamed)
 }
 
 /// The first 100 characters of the cleansed title, or `"model"`. The character cut keeps the name
@@ -618,6 +701,172 @@ mod tests {
         names
     }
 
+    /// Directories called `title` that a download left under the temp dir.
+    fn leftovers(title: &str) -> Vec<std::path::PathBuf> {
+        std::fs::read_dir(std::env::temp_dir())
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| entry.path().join(title))
+            .filter(|path| path.exists())
+            .collect()
+    }
+
+    /// A zip holding `files` as `(entry name, content)`, followed by the `directories` entries.
+    fn zip_bytes(files: &[(&str, &str)], directories: &[&str]) -> Vec<u8> {
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        for (name, content) in files {
+            writer.start_file(*name, options).unwrap();
+            std::io::Write::write_all(&mut writer, content.as_bytes()).unwrap();
+        }
+        for name in directories {
+            writer.add_directory(*name, options).unwrap();
+        }
+
+        writer.finish().unwrap().into_inner()
+    }
+
+    /// Downloads `body`, served as `pack.zip` under a URL without that extension.
+    async fn download_zip(
+        body: Vec<u8>,
+        title: &str,
+    ) -> Result<std::path::PathBuf, crate::service_error::ServiceError> {
+        let server = wiremock::MockServer::start().await;
+        serve_file(
+            &server,
+            "/files/12345",
+            wiremock::ResponseTemplate::new(200).set_body_bytes(body),
+        )
+        .await;
+        let files = vec![remote_file(
+            "pack.zip",
+            &format!("{}/files/12345", server.uri()),
+        )];
+
+        super::download_into(&reqwest::Client::new(), files, title).await
+    }
+
+    /// The names `importable_files` keeps out of `names`.
+    fn kept_names(names: &[&str]) -> Vec<String> {
+        let files = names.iter().map(|name| remote_file(name, "")).collect();
+
+        super::importable_files(files)
+            .into_iter()
+            .map(|file| file.name)
+            .collect()
+    }
+
+    #[test]
+    fn importable_files_keeps_the_models_and_drops_the_archive_beside_them() {
+        assert_eq!(
+            kept_names(&["source.zip", "a.stl", "manual.pdf", "b.3mf"]),
+            vec!["a.stl", "b.3mf"]
+        );
+    }
+
+    #[test]
+    fn importable_files_keeps_the_archives_when_there_are_no_models() {
+        assert_eq!(kept_names(&["manual.pdf", "pack.zip"]), vec!["pack.zip"]);
+        assert_eq!(
+            kept_names(&["manual.pdf", "pack.rar"]),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn importable_files_does_not_count_binary_gcode_as_a_model() {
+        assert_eq!(kept_names(&["a.bgcode", "pack.zip"]), vec!["pack.zip"]);
+    }
+
+    #[tokio::test]
+    async fn download_into_unpacks_a_zip_with_names_that_are_not_utf8() {
+        let mut body = zip_bytes(
+            &[
+                ("cafQ.txt", "read me"),
+                ("cafQ.stl", "solid cafe"),
+                ("after.stl", "solid after"),
+            ],
+            &[],
+        );
+        // The writer flags a non-ASCII name as UTF-8, so a CP437 byte goes into the ASCII names
+        // afterwards, in both the local and the central headers.
+        let names: Vec<usize> = (0..body.len())
+            .filter(|&start| body[start..].starts_with(b"cafQ"))
+            .collect();
+        assert_eq!(names.len(), 4);
+        for start in names {
+            body[start + 3] = 0x82;
+        }
+
+        let directory = download_zip(body, "Old Zip").await.unwrap();
+
+        assert_eq!(file_names(&directory), vec!["after.stl", "caf\u{fffd}.stl"]);
+        assert_eq!(
+            std::fs::read_to_string(directory.join("caf\u{fffd}.stl")).unwrap(),
+            "solid cafe"
+        );
+        remove_download(&directory);
+    }
+
+    #[tokio::test]
+    async fn download_into_unpacks_only_the_model_files_of_a_zip_flat_into_the_directory() {
+        let body = zip_bytes(
+            &[
+                ("a.stl", "solid top"),
+                ("nested/dir/a.stl", "solid nested"),
+                ("../evil.stl", "solid evil"),
+                ("readme.txt", "read me"),
+                ("print.bgcode", "binary"),
+                ("__MACOSX/._a.stl", "metadata"),
+            ],
+            // Named like a model, so only its being a directory keeps it out.
+            &["looks.stl"],
+        );
+
+        let directory = download_zip(body, "Zipped Benchies").await.unwrap();
+
+        // Nothing landed beside the returned directory.
+        assert_eq!(
+            file_names(directory.parent().unwrap()),
+            vec!["Zipped Benchies"]
+        );
+        // The archive is gone, and no entry kept its path.
+        assert_eq!(file_names(&directory), vec!["a.stl", "a_1.stl", "evil.stl"]);
+        for (name, content) in [
+            ("a.stl", "solid top"),
+            ("a_1.stl", "solid nested"),
+            ("evil.stl", "solid evil"),
+        ] {
+            assert_eq!(
+                std::fs::read_to_string(directory.join(name)).unwrap(),
+                content,
+                "{name}"
+            );
+        }
+        remove_download(&directory);
+    }
+
+    #[tokio::test]
+    async fn download_into_refuses_a_zip_without_model_files_and_leaves_nothing() {
+        let body = zip_bytes(&[("readme.txt", "read me")], &[]);
+        let title = format!("download_into empty zip {}", std::process::id());
+
+        let result = download_zip(body, &title).await;
+
+        assert_eq!(internal_error(result), "No importable files");
+        assert_eq!(leftovers(&title), Vec::<std::path::PathBuf>::new());
+    }
+
+    #[tokio::test]
+    async fn download_into_fails_on_a_corrupt_zip_and_leaves_nothing() {
+        let title = format!("download_into corrupt zip {}", std::process::id());
+
+        let result = download_zip(b"not a zip".to_vec(), &title).await;
+
+        assert!(result.is_err(), "{result:?}");
+        assert_eq!(leftovers(&title), Vec::<std::path::PathBuf>::new());
+    }
+
     /// Removes the temp dir `download_into` created around `directory`.
     fn remove_download(directory: &std::path::Path) {
         std::fs::remove_dir_all(directory.parent().unwrap()).unwrap();
@@ -791,13 +1040,7 @@ mod tests {
         let result = super::download_into(&reqwest::Client::new(), files, &title).await;
 
         assert!(result.is_err());
-        let leftovers: Vec<std::path::PathBuf> = std::fs::read_dir(std::env::temp_dir())
-            .unwrap()
-            .filter_map(Result::ok)
-            .map(|entry| entry.path().join(&title))
-            .filter(|path| path.exists())
-            .collect();
-        assert!(leftovers.is_empty(), "{leftovers:?}");
+        assert_eq!(leftovers(&title), Vec::<std::path::PathBuf>::new());
     }
 
     #[tokio::test]
@@ -830,7 +1073,7 @@ mod tests {
     async fn download_files_without_importable_files_makes_no_request() {
         let server = server_expecting_no_request().await;
         let files = vec![
-            remote_file("model.zip", &format!("{}/model.zip", server.uri())),
+            remote_file("model.rar", &format!("{}/model.rar", server.uri())),
             remote_file("manual.pdf", &format!("{}/manual.pdf", server.uri())),
         ];
 

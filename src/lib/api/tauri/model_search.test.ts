@@ -59,6 +59,18 @@ describe("TauriModelSearchApi", () => {
     });
   });
 
+  it("looks up linked pages through get_linked_pages", async () => {
+    mocks.invoke.mockResolvedValue([result.page_url]);
+
+    await expect(
+      createApi().getLinkedPages([result.page_url]),
+    ).resolves.toEqual([result.page_url]);
+
+    expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith("get_linked_pages", {
+      urls: [result.page_url],
+    });
+  });
+
   it("downloads a result and imports the downloaded directory with its link and tags", async () => {
     mocks.invoke.mockResolvedValue({
       path: "/tmp/download/3D Benchy",
