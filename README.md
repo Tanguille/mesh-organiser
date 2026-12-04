@@ -58,6 +58,7 @@ The app knows 4 layers of organisation:
 - Hold Shift/Control to select multiple models or groups at once
 - Import .step files (the desktop app renders thumbnails for STEP files up to 10 MB; set `max_size_model_step_preview` in the settings file for larger models)
 - Import .gcode files
+- Search Printables, MakerWorld, Thingiverse, Cults3D and other model sites at once from the import page, and import a result directly or open its page (see [docs/model-search.md](docs/model-search.md))
 - Open slicer after importing from website (see settings, disabled by default)
 - Supported slicers: PrusaSlicer, OrcaSlicer, Cura, Bambu Studio
   - Request more via the [Issues tab](https://github.com/tanguille/mesh-organiser/issues)

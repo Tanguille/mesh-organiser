@@ -81,3 +81,23 @@ After booting the server, in your data folder will be a config.json. This file a
   "thumbnail_rotation": [35, 30, 0]
 }
 ```
+
+### Model site search
+
+The import page can search model sites such as Printables, Thingiverse and Cults3D. The server makes the searches and downloads, so the sites see the server's address, not the browser's. Printables, MakerWorld and the other sites without a key work as is. Thingiverse, MyMiniFactory and Cults3D need a key of your own, which you set in the server's `config.json`, next to the parameters above:
+
+```json
+{
+  // Thingiverse app token, from https://www.thingiverse.com/apps/create
+  "thingiverse_token": "",
+  // MyMiniFactory API key, from https://www.myminifactory.com/settings/developer/application
+  "myminifactory_api_key": "",
+  // Cults3D nick and API key, from https://cults3d.com/en/api/keys
+  "cults3d_username": "",
+  "cults3d_api_key": ""
+}
+```
+
+The keys are stored unencrypted in the file and are shared by every user of the server. No API route returns them. Restart the server after editing the file.
+
+Each browser keeps its own on/off choice of sites. Importing a result downloads and imports it inside one request, so a large model can run past your reverse proxy's timeout, the same as a large upload.

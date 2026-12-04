@@ -39,6 +39,9 @@
   import Spinner from "#lib/components/view/spinner.svelte";
   import { IWebImportApi } from "#lib/api/shared/web_import_api";
   import { IHostApi, isCurrentPlatformDesktop } from "#lib/api/shared/host_api";
+  import { IModelSearchApi } from "#lib/api/shared/model_search_api";
+  import ModelSiteSearch from "#lib/components/view/model-site-search.svelte";
+  import { modelSearch } from "#lib/model_search.svelte";
 
   const groupApi = getContainer().require<IGroupApi>(IGroupApi);
   const tauriImportApi =
@@ -47,6 +50,8 @@
   const internalBrowserApi =
     getContainer().optional<IInternalBrowserApi>(IInternalBrowserApi);
   const hostApi = getContainer().optional<IHostApi>(IHostApi);
+  const modelSearchApi =
+    getContainer().optional<IModelSearchApi>(IModelSearchApi);
   let isDesktop = $state(false);
 
   let importedGroups = $state<Group[]>([]);
@@ -201,90 +206,101 @@
       {/if}
     </div>
   {:else if importState.status == ImportStatus.Idle}
-    <div class="my-auto flex h-fit flex-col gap-5">
-      {#if tauriImportApi}
-        <Card>
-          <CardHeader>
-            <CardTitle>Import</CardTitle>
-            <CardDescription>Import 3d models via files</CardDescription>
-          </CardHeader>
-          <CardContent class="flex flex-col gap-4">
-            <div class="grid grid-cols-2 gap-4">
+    <!-- An active search takes the whole page, so its results can scroll. -->
+    <div
+      class={modelSearch.submittedText
+        ? "flex h-full w-full flex-col gap-4 overflow-hidden p-4"
+        : "my-auto flex h-fit flex-col gap-5"}
+    >
+      {#if modelSearchApi}
+        <ModelSiteSearch api={modelSearchApi} />
+      {/if}
+      <!-- The import cards come back once the search is cleared. -->
+      {#if !modelSearch.submittedText}
+        {#if tauriImportApi}
+          <Card>
+            <CardHeader>
+              <CardTitle>Import</CardTitle>
+              <CardDescription>Import 3d models via files</CardDescription>
+            </CardHeader>
+            <CardContent class="flex flex-col gap-4">
+              <div class="grid grid-cols-2 gap-4">
+                <Button
+                  class="grow"
+                  onclick={() =>
+                    withDialog(() => tauriImportApi?.openFilesForImporting())}
+                  disabled={dialog_open}><File /> Import File</Button
+                >
+                <Button
+                  class="grow"
+                  onclick={() =>
+                    withDialog(() => tauriImportApi?.openFolderForImporting())}
+                  disabled={dialog_open}
+                  ><Folder /> Import Folder
+                </Button>
+              </div>
+
+              <div
+                class="flex h-[150px] w-full items-center justify-center rounded-md border border-dashed text-sm"
+              >
+                <p>Drag and drop files here</p>
+              </div>
+
+              <CheckboxWithLabel
+                label="Import folder recursively"
+                bind:value={globalImportSettings.recursive}
+              />
+              <CheckboxWithLabel
+                label="Delete files after import"
+                bind:value={globalImportSettings.delete_after_import}
+                disabled={globalImportSettings.import_as_path}
+              />
+            </CardContent>
+          </Card>
+        {/if}
+
+        {#if webImportApi}
+          <Card>
+            <CardHeader>
+              <CardTitle>Import</CardTitle>
+              <CardDescription>Import 3d models via upload</CardDescription>
+            </CardHeader>
+            <CardContent class="flex flex-col gap-4">
               <Button
                 class="grow"
-                onclick={() =>
-                  withDialog(() => tauriImportApi?.openFilesForImporting())}
-                disabled={dialog_open}><File /> Import File</Button
+                onclick={handleWebImport}
+                disabled={dialog_open}><File /> Import Files</Button
               >
-              <Button
-                class="grow"
-                onclick={() =>
-                  withDialog(() => tauriImportApi?.openFolderForImporting())}
-                disabled={dialog_open}
-                ><Folder /> Import Folder
-              </Button>
-            </div>
+            </CardContent>
+          </Card>
+        {/if}
 
-            <div
-              class="flex h-[150px] w-full items-center justify-center rounded-md border border-dashed text-sm"
-            >
-              <p>Drag and drop files here</p>
-            </div>
-
-            <CheckboxWithLabel
-              label="Import folder recursively"
-              bind:value={globalImportSettings.recursive}
-            />
-            <CheckboxWithLabel
-              label="Delete files after import"
-              bind:value={globalImportSettings.delete_after_import}
-              disabled={globalImportSettings.import_as_path}
-            />
-          </CardContent>
-        </Card>
-      {/if}
-
-      {#if webImportApi}
-        <Card>
-          <CardHeader>
-            <CardTitle>Import</CardTitle>
-            <CardDescription>Import 3d models via upload</CardDescription>
-          </CardHeader>
-          <CardContent class="flex flex-col gap-4">
-            <Button
-              class="grow"
-              onclick={handleWebImport}
-              disabled={dialog_open}><File /> Import Files</Button
-            >
-          </CardContent>
-        </Card>
-      {/if}
-
-      {#if internalBrowserApi}
-        <Card>
-          <CardHeader>
-            <CardTitle>Open model website</CardTitle>
-            <CardDescription
-              >Browse external repositories in a new window.{#if isDesktop}<br
-                />Downloads are redirected to this application.{/if}</CardDescription
-            >
-          </CardHeader>
-          <CardContent class="grid grid-cols-2 gap-4">
-            {#each model_sites as site (site.url)}
-              <AsyncButton
-                onclick={() =>
-                  internalBrowserApi?.openInternalBrowser(site.url) ??
-                  Promise.resolve()}
-                class={site.class}
+        {#if internalBrowserApi}
+          <Card>
+            <CardHeader>
+              <CardTitle>Open model website</CardTitle>
+              <CardDescription
+                >Browse external repositories in a new window.{#if isDesktop}<br
+                  />Downloads are redirected to this application.{/if}</CardDescription
               >
-                {#if site.icon}
-                  <site.icon />
-                {/if}
-                {site.name}
-              </AsyncButton>
-            {/each}
-          </CardContent>
-        </Card>
+            </CardHeader>
+            <CardContent class="grid grid-cols-2 gap-4">
+              {#each model_sites as site (site.url)}
+                <AsyncButton
+                  onclick={() =>
+                    internalBrowserApi?.openInternalBrowser(site.url) ??
+                    Promise.resolve()}
+                  class={site.class}
+                >
+                  {#if site.icon}
+                    <site.icon />
+                  {/if}
+                  {site.name}
+                </AsyncButton>
+              {/each}
+            </CardContent>
+          </Card>
+        {/if}
       {/if}
     </div>
   {:else if importState.status == ImportStatus.Failure}
