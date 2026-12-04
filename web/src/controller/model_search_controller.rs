@@ -148,6 +148,8 @@ pub async fn import_result(
         &params.id,
         &params.title,
         &app_state.get_configuration(),
+        // The server has no built-in browser, so no site login.
+        None,
     )
     .await?;
 

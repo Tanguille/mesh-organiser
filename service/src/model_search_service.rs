@@ -62,7 +62,9 @@ pub struct SiteInfo {
     pub credential_url: Option<&'static str>,
     /// `false` when the site needs a credential that is not set.
     pub usable: bool,
-    /// Whether the app can download a result itself; otherwise the result opens in the browser.
+    /// Whether the app can download a result itself; otherwise the result opens in the browser. A
+    /// [`ModelSite::uses_browser_login`] site is `false` here, and its results say otherwise when
+    /// the caller offers the login import.
     pub direct_import: bool,
 }
 
@@ -88,6 +90,16 @@ pub struct SearchPage {
     /// `None` when the site reports no total.
     pub total: Option<u64>,
     pub has_more: bool,
+}
+
+impl SearchPage {
+    /// Marks the free results of a [`ModelSite::uses_browser_login`] site as directly importable.
+    /// Only a caller that can pass its browser's cookies to [`download`] calls this.
+    pub fn offer_browser_login_import(&mut self) {
+        for result in &mut self.results {
+            result.direct_import |= result.site.uses_browser_login() && result.free;
+        }
+    }
 }
 
 /// A file a site offers for a result.
@@ -197,6 +209,13 @@ impl ModelSite {
             | Self::Sketchfab => false,
         }
     }
+
+    /// Whether the app can download from this site with the login the user made in the built-in
+    /// browser. Only a desktop app has that browser.
+    #[must_use]
+    pub const fn uses_browser_login(self) -> bool {
+        matches!(self, Self::MakerWorld)
+    }
 }
 
 /// `false` when `site` needs a credential that `configuration` does not hold.
@@ -297,12 +316,16 @@ pub async fn search(
 }
 
 /// Downloads every importable file of result `id` into a fresh directory named after `title`.
-/// A site without `direct_import` is refused before any request.
+///
+/// `browser_cookies` is the `Cookie` header the caller's built-in browser would send to `site`; it
+/// is only used for a [`ModelSite::uses_browser_login`] site. A site the app cannot download from
+/// is refused before any request.
 pub async fn download(
     site: ModelSite,
     id: &str,
     title: &str,
     configuration: &Configuration,
+    browser_cookies: Option<&str>,
 ) -> Result<DownloadResult, ServiceError> {
     let (files, allowed_hosts) = match site {
         ModelSite::Printables => (
@@ -313,22 +336,31 @@ pub async fn download(
             thingiverse::files(thingiverse::API_BASE, id, &configuration.thingiverse_token).await?,
             thingiverse::DOWNLOAD_HOSTS,
         ),
-        ModelSite::MakerWorld
-        | ModelSite::MyMiniFactory
+        ModelSite::MakerWorld => {
+            let cookies = browser_cookies.ok_or_else(|| not_downloadable(site))?;
+
+            (
+                makerworld::files(crate::makerworld_service::API_BASE, id, cookies).await?,
+                makerworld::DOWNLOAD_HOSTS,
+            )
+        }
+        ModelSite::MyMiniFactory
         | ModelSite::Cults3d
         | ModelSite::CrealityCloud
         | ModelSite::Nexprint
         | ModelSite::Makeronline
         | ModelSite::VoxelShare
-        | ModelSite::Sketchfab => {
-            return Err(ServiceError::InternalError(format!(
-                "{} models cannot be downloaded by the app",
-                site.name()
-            )));
-        }
+        | ModelSite::Sketchfab => return Err(not_downloadable(site)),
     };
 
     download_files(files, allowed_hosts, title).await
+}
+
+fn not_downloadable(site: ModelSite) -> ServiceError {
+    ServiceError::InternalError(format!(
+        "{} models cannot be downloaded by the app",
+        site.name()
+    ))
 }
 
 /// Checks the files before any request, then downloads them with [`DOWNLOAD_CLIENT`].
@@ -548,6 +580,7 @@ fn has_allowed_host(url: &Url, allowed_hosts: &[&str]) -> bool {
 fn is_download_host(url: &Url) -> bool {
     has_allowed_host(url, printables::DOWNLOAD_HOSTS)
         || has_allowed_host(url, thingiverse::DOWNLOAD_HOSTS)
+        || has_allowed_host(url, makerworld::DOWNLOAD_HOSTS)
 }
 
 /// A stopped redirect leaves a `3xx` response, which the download helper reports as a failure.
@@ -1093,6 +1126,125 @@ mod tests {
     }
 
     #[test]
+    fn is_download_host_accepts_only_https_files_of_the_makerworld_file_host() {
+        for (url, expected) in [
+            ("https://makerworld.bblmw.com/x", true),
+            ("http://makerworld.bblmw.com/x", false),
+            ("https://makerworld.bblmw.com.evil.test/x", false),
+            ("https://makerworld.com/x", false),
+        ] {
+            assert_eq!(
+                super::is_download_host(&reqwest::Url::parse(url).unwrap()),
+                expected,
+                "{url}"
+            );
+        }
+    }
+
+    fn search_result(
+        site: super::ModelSite,
+        free: bool,
+        direct_import: bool,
+    ) -> super::SearchResult {
+        super::SearchResult {
+            site,
+            id: String::from("1"),
+            title: String::from("Benchy"),
+            author: None,
+            thumbnail_url: None,
+            page_url: String::from("https://example.com/1"),
+            license: None,
+            free,
+            tags: Vec::new(),
+            direct_import,
+        }
+    }
+
+    #[test]
+    fn offer_browser_login_import_adds_only_the_free_results_of_a_browser_login_site() {
+        let mut page = super::SearchPage {
+            results: vec![
+                search_result(super::ModelSite::MakerWorld, true, false),
+                search_result(super::ModelSite::MakerWorld, false, false),
+                search_result(super::ModelSite::Nexprint, true, false),
+                search_result(super::ModelSite::Printables, true, true),
+            ],
+            total: None,
+            has_more: false,
+        };
+
+        page.offer_browser_login_import();
+
+        let direct: Vec<bool> = page
+            .results
+            .iter()
+            .map(|result| result.direct_import)
+            .collect();
+        assert_eq!(direct, vec![true, false, false, true]);
+    }
+
+    // `download` has no injectable base URL. The id in the three tests below is not a number, so
+    // even a lost refusal stops before a request to the real site.
+
+    #[tokio::test]
+    async fn download_makerworld_without_browser_cookies_is_refused() {
+        let result = super::download(
+            super::ModelSite::MakerWorld,
+            "not-a-number",
+            "Benchy",
+            &crate::Configuration::default(),
+            None,
+        )
+        .await;
+
+        assert_eq!(
+            internal_error(result),
+            "MakerWorld models cannot be downloaded by the app"
+        );
+    }
+
+    #[tokio::test]
+    async fn download_makerworld_with_browser_cookies_gets_as_far_as_the_id() {
+        let result = super::download(
+            super::ModelSite::MakerWorld,
+            "not-a-number",
+            "Benchy",
+            &crate::Configuration::default(),
+            Some(""),
+        )
+        .await;
+
+        assert_eq!(internal_error(result), "Invalid model id");
+    }
+
+    #[tokio::test]
+    async fn download_browser_cookies_open_no_site_without_a_download() {
+        for site in [
+            super::ModelSite::MyMiniFactory,
+            super::ModelSite::Cults3d,
+            super::ModelSite::CrealityCloud,
+            super::ModelSite::Nexprint,
+            super::ModelSite::Makeronline,
+            super::ModelSite::VoxelShare,
+            super::ModelSite::Sketchfab,
+        ] {
+            let result = super::download(
+                site,
+                "not-a-number",
+                "Benchy",
+                &crate::Configuration::default(),
+                Some("token=made-up-token-value"),
+            )
+            .await;
+
+            assert_eq!(
+                internal_error(result),
+                format!("{} models cannot be downloaded by the app", site.name())
+            );
+        }
+    }
+
+    #[test]
     fn directory_name_is_cleansed_and_capped() {
         assert_eq!(super::directory_name("Benchy"), "Benchy");
         assert_eq!(super::directory_name("a/b:c"), "a b c");
@@ -1380,14 +1532,21 @@ mod tests {
     #[tokio::test]
     async fn download_sites_without_direct_import_are_refused_before_any_request() {
         // `download` has no injectable base URL; returning before the first `await` is what keeps
-        // it off the network.
+        // it off the network. The id is no number, so a lost refusal fails on it instead of
+        // calling the site.
         for site in [
             super::ModelSite::MakerWorld,
             super::ModelSite::MyMiniFactory,
             super::ModelSite::Cults3d,
         ] {
-            let result =
-                super::download(site, "1", "Benchy", &crate::Configuration::default()).await;
+            let result = super::download(
+                site,
+                "not-a-number",
+                "Benchy",
+                &crate::Configuration::default(),
+                None,
+            )
+            .await;
 
             let message = internal_error(result);
             assert!(
