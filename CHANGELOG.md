@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.2.4](https://github.com/Tanguille/mesh-organiser/compare/v5.2.3...v5.2.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* **users:** mask the password field when creating a user ([#756](https://github.com/Tanguille/mesh-organiser/issues/756)) ([bc6f6a7](https://github.com/Tanguille/mesh-organiser/commit/bc6f6a79437c841294b6978a1bfc9574eb3dbbf7))
+
 ## [5.2.3](https://github.com/Tanguille/mesh-organiser/compare/v5.2.2...v5.2.3) (2026-12-04)
 
 
