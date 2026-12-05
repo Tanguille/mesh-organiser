@@ -688,9 +688,9 @@ dependencies = [
 
 [[package]]
 name = "cadrum"
-version = "0.9.2"
+version = "0.9.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86a81ca8e57e10abb8f5b865882a37a6d9720c48943cb52552581004f3e7dc49"
+checksum = "8d25d0d8f2fcd2f86064379c799ba260c82cf873a248b916282ea952282acc9e"
 dependencies = [
  "cc",
  "cmake",
