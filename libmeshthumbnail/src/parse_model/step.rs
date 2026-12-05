@@ -50,7 +50,9 @@ fn mesh_from_reader(reader: &mut impl Read) -> Result<cadrum::Mesh, MeshThumbnai
     };
     // Poison propagates as a panic on purpose: it means a previous OCCT call panicked.
     let _guard = OCCT_GUARD.lock().expect("OCCT guard poisoned");
-    let solids = Solid::read_step(reader)?;
+    // cadrum 0.9.3 added length-unit options to the STEP I/O (lzpel/cadrum#354);
+    // `Step::default()` is its documented general-purpose value (Unit::Millimeter).
+    let solids = Solid::read_step(reader, cadrum::Step::default())?;
 
     Ok(Solid::mesh(&solids, tessellation)?)
 }
