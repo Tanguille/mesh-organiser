@@ -23,6 +23,7 @@
   import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
   import * as Select from "#lib/components/ui/select/index.js";
+  import LinkButton from "#lib/components/view/link-button.svelte";
   import UserEditCard from "#lib/components/view/user-edit-card.svelte";
   import { configuration } from "#lib/configuration.svelte";
   import {
@@ -176,6 +177,31 @@
       disabled={configuration[configKey] <= 0}
       bind:value={configuration[configKey]}
     />
+  </div>
+{/snippet}
+
+{#snippet siteKeyField(
+  configKey: "thingiverse_token" | "myminifactory_api_key" | "cults3d_api_key",
+  label: string,
+  createUrl: string,
+)}
+  <div class="flex flex-col space-y-1.5">
+    <Label for={configKey}>{label}</Label>
+    <div class="flex flex-row gap-2">
+      <Input
+        id={configKey}
+        type="password"
+        autocomplete="off"
+        class="grow"
+        bind:value={configuration[configKey]}
+      />
+      <LinkButton
+        link={createUrl}
+        title="Create a {label}"
+        variant="outline"
+        withText={false}
+      />
+    </div>
   </div>
 {/snippet}
 
@@ -354,6 +380,43 @@
             Note: Data path is not updated until the application is restarted.
           </div>
         </div>
+      {/snippet}
+    {/if}
+
+    {#if sections.includes(SettingSection.ModelSites)}
+      {@render settingsCard("Model sites", modelSites)}
+      {#snippet modelSites()}
+        <div>
+          Keys for the model sites the import page can search. They are stored
+          unencrypted in the settings file.
+        </div>
+
+        {@render siteKeyField(
+          "thingiverse_token",
+          "Thingiverse app token",
+          "https://www.thingiverse.com/apps/create",
+        )}
+        {@render siteKeyField(
+          "myminifactory_api_key",
+          "MyMiniFactory API key",
+          "https://www.myminifactory.com/settings/developer/application",
+        )}
+
+        <div class="flex flex-col space-y-1.5">
+          <Label for="cults3d_username">Cults3D username</Label>
+          <Input
+            id="cults3d_username"
+            type="text"
+            autocomplete="off"
+            bind:value={configuration.cults3d_username}
+          />
+        </div>
+
+        {@render siteKeyField(
+          "cults3d_api_key",
+          "Cults3D API key",
+          "https://cults3d.com/en/api/keys",
+        )}
       {/snippet}
     {/if}
 
