@@ -7,7 +7,7 @@ use std::{
     sync::Arc,
 };
 
-use axum::{Router, http::StatusCode, routing::any};
+use axum::{Router, http::StatusCode, response::IntoResponse, routing::any};
 use time::Duration;
 use tokio::{fs, signal};
 use tower_http::services::ServeDir;
@@ -132,20 +132,6 @@ fn spawn_hourly_cleanup(app_state: &AppState) {
     });
 }
 
-/// Gives every user's `MakerWorld` models that only got the generic site link their model page,
-/// in the background since it waits on `MakerWorld`'s API.
-fn spawn_makerworld_link_backfill(app_state: &AppState) {
-    let app_state = app_state.clone();
-    tokio::spawn(async move {
-        let Ok(users) = user_db::get_users(&app_state.db).await else {
-            return;
-        };
-        for user in users {
-            service::makerworld_service::backfill_links(&app_state, &user).await;
-        }
-    });
-}
-
 /// Spawns the `REGENERATE_THUMBNAILS=all|missing` pass as a background task so
 /// the TCP listener can bind immediately; a large library's CPU-bound thumbnail
 /// pass would otherwise keep the server unreachable until it finishes.
@@ -194,6 +180,39 @@ pub async fn update_session_middleware(
     request: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
+    let path = request.uri().path();
+    if auth_session.user().await.is_some()
+        && !matches!(
+            *request.method(),
+            axum::http::Method::GET | axum::http::Method::HEAD | axum::http::Method::OPTIONS
+        )
+        && !matches!(
+            path,
+            "/api/v1/login/password" | "/api/v1/login/token" | "/api/v1/logout"
+        )
+    {
+        // A failed read is a server fault, not evidence of a pre-protocol client.
+        match session
+            .get::<u32>(crate::user::SESSION_GROUP_DELETION_PROTOCOL)
+            .await
+        {
+            Ok(Some(1)) => {}
+            Ok(_) => {
+                return (
+                    StatusCode::UPGRADE_REQUIRED,
+                    // Same shape as other controller errors, so the client shows the message.
+                    axum::Json(serde_json::json!({
+                        "error_type": "upgrade_required",
+                        "error_message": "Sign in again with an upgraded app",
+                        "error_inner_message": "",
+                    })),
+                )
+                    .into_response();
+            }
+            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        }
+    }
+
     if auth_session.user().await.is_some() {
         let expiry_date = session.expiry_date();
         let now = time::OffsetDateTime::now_utc();
@@ -244,7 +263,6 @@ impl App {
         apply_local_account(&app_state).await?;
         spawn_thumbnail_regeneration(&app_state);
         spawn_hourly_cleanup(&app_state);
-        spawn_makerworld_link_backfill(&app_state);
 
         Ok(Self {
             state: app_state,
