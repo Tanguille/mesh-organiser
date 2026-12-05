@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.2.5](https://github.com/Tanguille/mesh-organiser/compare/v5.2.4...v5.2.5) (2026-12-05)
+
+
+### Dependencies
+
+* **npm:** Update dependency svelte (5.60.1 ➔ 5.60.2) ([#759](https://github.com/Tanguille/mesh-organiser/issues/759)) ([025bbe5](https://github.com/Tanguille/mesh-organiser/commit/025bbe576100474d21ea657d5b505fbfa4c7d292))
+
 ## [5.2.4](https://github.com/Tanguille/mesh-organiser/compare/v5.2.3...v5.2.4) (2026-12-04)
 
 
