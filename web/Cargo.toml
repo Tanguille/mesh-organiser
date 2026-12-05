@@ -38,10 +38,10 @@ tower-sessions = { workspace = true, features = ["signed"] }
 tower-sessions-core = { workspace = true, features = ["axum-core", "deletion-task"] }
 
 [dev-dependencies]
-hyper = { version = "1.13.0", features = ["http1", "server"] }
-hyper-util = { version = "0.1.21", features = ["tokio", "service"] }
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio", "service"] }
 sha2 = { workspace = true }
-tokio-rustls = "0.26.6"
+tokio-rustls = "0.26"
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["macros", "test-util"] }
 # `util` adds `ServiceExt::oneshot`, to call the MCP router without binding a port.
