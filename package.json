@@ -1,6 +1,6 @@
 {
   "name": "mesh-organiser",
-  "version": "5.2.4",
+  "version": "5.2.5",
   "license": "MIT",
   "type": "module",
   "imports": {
