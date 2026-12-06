@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.2.5](https://github.com/Tanguille/mesh-organiser/compare/v5.2.4...v5.2.5) (2026-12-06)
+
+
+### Dependencies
+
+* **cargo:** Update Rust crate rcgen (0.14.10 ➔ 0.14.11) ([#763](https://github.com/Tanguille/mesh-organiser/issues/763)) ([043be10](https://github.com/Tanguille/mesh-organiser/commit/043be10642187a6b98c072a303852877ef12a06f))
+* **npm:** Update dependency svelte (5.60.1 ➔ 5.60.2) ([#759](https://github.com/Tanguille/mesh-organiser/issues/759)) ([025bbe5](https://github.com/Tanguille/mesh-organiser/commit/025bbe576100474d21ea657d5b505fbfa4c7d292))
+
 ## [5.2.4](https://github.com/Tanguille/mesh-organiser/compare/v5.2.3...v5.2.4) (2026-12-04)
 
 
