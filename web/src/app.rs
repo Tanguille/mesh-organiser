@@ -482,5 +482,4 @@ mod tests {
             assert!(!super::env_flag(super::ENV_ALLOW_INSECURE_COOKIES));
         }
     }
-
 }
