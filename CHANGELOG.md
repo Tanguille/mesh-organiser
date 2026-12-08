@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.2.5](https://github.com/Tanguille/mesh-organiser/compare/v5.2.4...v5.2.5) (2026-12-08)
+
+
+### Dependencies
+
+* **cargo:** Update Rust crate cadrum (0.9.2 ➔ 0.9.3) ([#761](https://github.com/Tanguille/mesh-organiser/issues/761)) ([3166102](https://github.com/Tanguille/mesh-organiser/commit/3166102966197b1e6e31abed808c5c427ebe7128))
+* **cargo:** Update Rust crate rcgen (0.14.10 ➔ 0.14.11) ([#763](https://github.com/Tanguille/mesh-organiser/issues/763)) ([043be10](https://github.com/Tanguille/mesh-organiser/commit/043be10642187a6b98c072a303852877ef12a06f))
+* **cargo:** Update Rust crate serde_json (1.0.154 ➔ 1.0.157) ([#769](https://github.com/Tanguille/mesh-organiser/issues/769)) ([dca3cf2](https://github.com/Tanguille/mesh-organiser/commit/dca3cf203b0ac84fb135e882a146a89a80dd5dc8))
+* **npm:** Update dependency @lucide/svelte (1.87.0 ➔ 1.88.0) ([#766](https://github.com/Tanguille/mesh-organiser/issues/766)) ([0a17e56](https://github.com/Tanguille/mesh-organiser/commit/0a17e56b13c05132d8ad94801c8a58435f8e92ac))
+* **npm:** Update dependency @sveltejs/kit (3.4.1 ➔ 3.5.0) ([#762](https://github.com/Tanguille/mesh-organiser/issues/762)) ([f320455](https://github.com/Tanguille/mesh-organiser/commit/f32045547bf13069f968bf67d5643d882a70c36f))
+* **npm:** Update dependency bits-ui (2.22.0 ➔ 2.24.0) ([#764](https://github.com/Tanguille/mesh-organiser/issues/764)) ([c2da4a2](https://github.com/Tanguille/mesh-organiser/commit/c2da4a2162693c88a5413e8620489a0e411ec850))
+* **npm:** Update dependency fflate (0.8.3 ➔ 0.8.4) ([#770](https://github.com/Tanguille/mesh-organiser/issues/770)) ([024ef8a](https://github.com/Tanguille/mesh-organiser/commit/024ef8aa96023046f548a99c0ddfc0b59e41fcf7))
+* **npm:** Update dependency svelte (5.60.1 ➔ 5.60.2) ([#759](https://github.com/Tanguille/mesh-organiser/issues/759)) ([025bbe5](https://github.com/Tanguille/mesh-organiser/commit/025bbe576100474d21ea657d5b505fbfa4c7d292))
+
 ## [5.2.4](https://github.com/Tanguille/mesh-organiser/compare/v5.2.3...v5.2.4) (2026-12-04)
 
 
