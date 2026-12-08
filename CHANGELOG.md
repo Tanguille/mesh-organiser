@@ -1,5 +1,47 @@
 # Changelog
 
+## [5.2.5](https://github.com/Tanguille/mesh-organiser/compare/v5.2.4...v5.2.5) (2026-12-08)
+
+
+### Dependencies
+
+* **cargo:** Update Rust crate cadrum (0.9.2 ➔ 0.9.3) ([#761](https://github.com/Tanguille/mesh-organiser/issues/761)) ([3166102](https://github.com/Tanguille/mesh-organiser/commit/3166102966197b1e6e31abed808c5c427ebe7128))
+* **cargo:** Update Rust crate rcgen (0.14.10 ➔ 0.14.11) ([#763](https://github.com/Tanguille/mesh-organiser/issues/763)) ([043be10](https://github.com/Tanguille/mesh-organiser/commit/043be10642187a6b98c072a303852877ef12a06f))
+* **cargo:** Update Rust crate serde_json (1.0.154 ➔ 1.0.157) ([#769](https://github.com/Tanguille/mesh-organiser/issues/769)) ([dca3cf2](https://github.com/Tanguille/mesh-organiser/commit/dca3cf203b0ac84fb135e882a146a89a80dd5dc8))
+* **npm:** Update dependency @lucide/svelte (1.87.0 ➔ 1.88.0) ([#766](https://github.com/Tanguille/mesh-organiser/issues/766)) ([0a17e56](https://github.com/Tanguille/mesh-organiser/commit/0a17e56b13c05132d8ad94801c8a58435f8e92ac))
+* **npm:** Update dependency @sveltejs/kit (3.4.1 ➔ 3.5.0) ([#762](https://github.com/Tanguille/mesh-organiser/issues/762)) ([f320455](https://github.com/Tanguille/mesh-organiser/commit/f32045547bf13069f968bf67d5643d882a70c36f))
+* **npm:** Update dependency bits-ui (2.22.0 ➔ 2.24.0) ([#764](https://github.com/Tanguille/mesh-organiser/issues/764)) ([c2da4a2](https://github.com/Tanguille/mesh-organiser/commit/c2da4a2162693c88a5413e8620489a0e411ec850))
+* **npm:** Update dependency fflate (0.8.3 ➔ 0.8.4) ([#770](https://github.com/Tanguille/mesh-organiser/issues/770)) ([024ef8a](https://github.com/Tanguille/mesh-organiser/commit/024ef8aa96023046f548a99c0ddfc0b59e41fcf7))
+* **npm:** Update dependency svelte (5.60.1 ➔ 5.60.2) ([#759](https://github.com/Tanguille/mesh-organiser/issues/759)) ([025bbe5](https://github.com/Tanguille/mesh-organiser/commit/025bbe576100474d21ea657d5b505fbfa4c7d292))
+
+## [5.2.4](https://github.com/Tanguille/mesh-organiser/compare/v5.2.3...v5.2.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* **users:** mask the password field when creating a user ([#756](https://github.com/Tanguille/mesh-organiser/issues/756)) ([bc6f6a7](https://github.com/Tanguille/mesh-organiser/commit/bc6f6a79437c841294b6978a1bfc9574eb3dbbf7))
+
+## [5.2.3](https://github.com/Tanguille/mesh-organiser/compare/v5.2.2...v5.2.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* **http:** enable rustls with native roots on tauri-plugin-http ([#749](https://github.com/Tanguille/mesh-organiser/issues/749)) ([0ed8393](https://github.com/Tanguille/mesh-organiser/commit/0ed8393c51b5461d43229a8d07ae518dca9ff3eb)), closes [#742](https://github.com/Tanguille/mesh-organiser/issues/742)
+
+
+### Dependencies
+
+* **cargo:** Update Rust crate rmcp (3.12.0 ➔ 3.12.1) ([#750](https://github.com/Tanguille/mesh-organiser/issues/750)) ([6eaf383](https://github.com/Tanguille/mesh-organiser/commit/6eaf383a07a3b3d1531be9add03d2711e891126a))
+* **cargo:** Update Rust crate stl_io (0.11.0 ➔ 0.11.1) ([#753](https://github.com/Tanguille/mesh-organiser/issues/753)) ([f14d88a](https://github.com/Tanguille/mesh-organiser/commit/f14d88a9585401077b1fc2c00e565addf8b0fd82))
+* **npm:** Update dependency @lucide/svelte (1.85.0 ➔ 1.86.0) ([#746](https://github.com/Tanguille/mesh-organiser/issues/746)) ([81d568b](https://github.com/Tanguille/mesh-organiser/commit/81d568b3727be5cc9f74704a10a56af908a45815))
+* **npm:** Update dependency @lucide/svelte (1.86.0 ➔ 1.87.0) ([#752](https://github.com/Tanguille/mesh-organiser/issues/752)) ([1ab74e2](https://github.com/Tanguille/mesh-organiser/commit/1ab74e2fe7a6bbd4ae7cc9238f3eb6c8749f6ad2))
+* **npm:** Update dependency @sveltejs/vite-plugin-svelte (7.3.2 ➔ 7.3.3) ([#754](https://github.com/Tanguille/mesh-organiser/issues/754)) ([1280d82](https://github.com/Tanguille/mesh-organiser/commit/1280d8217ae5cbdd77e5b91c71fb396dfdca850f))
+* **npm:** Update dependency svelte (5.59.2 ➔ 5.60.0) ([#748](https://github.com/Tanguille/mesh-organiser/issues/748)) ([f91bcfb](https://github.com/Tanguille/mesh-organiser/commit/f91bcfb62a3639129b4ede894829b55a7f186420))
+* **npm:** Update dependency svelte (5.60.0 ➔ 5.60.1) ([#755](https://github.com/Tanguille/mesh-organiser/issues/755)) ([99f1637](https://github.com/Tanguille/mesh-organiser/commit/99f1637b7644030c38985cf82b07b50553e9232b))
+* **npm:** Update dependency tailwind-merge (3.7.2 ➔ 3.7.3) ([#743](https://github.com/Tanguille/mesh-organiser/issues/743)) ([87fb038](https://github.com/Tanguille/mesh-organiser/commit/87fb0388c4b364ad240a4e51f55c7a3854e629dd))
+* **npm:** Update dependency vite (8.4.0 ➔ 8.4.1) ([#745](https://github.com/Tanguille/mesh-organiser/issues/745)) ([03eee8c](https://github.com/Tanguille/mesh-organiser/commit/03eee8c53e2b12d61db294afad1accc9a733e250))
+* **npm:** Update pnpm (12.25.1 ➔ 12.26.0) ([#747](https://github.com/Tanguille/mesh-organiser/issues/747)) ([16849e1](https://github.com/Tanguille/mesh-organiser/commit/16849e101ee47eb3b602fd52ac8573912fdbdbc8))
+
 ## [5.2.2](https://github.com/Tanguille/mesh-organiser/compare/v5.2.1...v5.2.2) (2026-12-02)
 
 
