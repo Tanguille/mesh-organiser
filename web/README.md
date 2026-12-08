@@ -41,6 +41,8 @@ DATA=/path/to/storage/folder
 
 Save the example files as `compose.yaml` and `.env` in the same folder. Set `DATA` to your storage directory. Generate a private password (for example, with `openssl rand -hex 64`), set `LOCAL_ACCOUNT_PASSWORD` in `.env`, and uncomment its entry under `environment` in `compose.yaml` so the container receives it.
 
+If you reach the server over plain HTTP (by IP or hostname, not localhost and not through an HTTPS reverse proxy), uncomment `ALLOW_INSECURE_COOKIES=true` under `environment`, or browsers will drop the login cookie and login will appear to do nothing.
+
 Mesh organiser web makes use of a local account as entrypoint for server admins. It is important you do not use the default local account for model organisation. Use the local account only to create and/or manage other accounts in the settings. If you want to give access to user management to other accounts, under the user edit menu you will find an `Admin user` flag.
 
 On each startup, the server resets the local administrator password to the supplied value. If the variable is unset, it generates a random password and keeps it out of the logs.
