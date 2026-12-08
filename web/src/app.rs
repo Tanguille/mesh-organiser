@@ -466,4 +466,21 @@ mod tests {
         assert_eq!(secure_cookie.secure(), Some(true));
         assert_eq!(insecure_cookie.secure(), None);
     }
+    /// Pins the env-var wiring `serve()` uses for `secure`:
+    /// `!env_flag(ENV_ALLOW_INSECURE_COOKIES)`. The cookie test passes the flag
+    /// literally, so a flipped `!` or a broken parser would pass the suite
+    /// untouched; this pins the parser itself (case-insensitive `true`, unset = false).
+    #[test]
+    fn env_flag_pins_the_insecure_cookie_wiring() {
+        // edition 2024: mutating the process environment is unsafe
+        unsafe {
+            std::env::set_var(super::ENV_ALLOW_INSECURE_COOKIES, "TRUE");
+            assert!(super::env_flag(super::ENV_ALLOW_INSECURE_COOKIES));
+            std::env::set_var(super::ENV_ALLOW_INSECURE_COOKIES, "true");
+            assert!(super::env_flag(super::ENV_ALLOW_INSECURE_COOKIES));
+            std::env::remove_var(super::ENV_ALLOW_INSECURE_COOKIES);
+            assert!(!super::env_flag(super::ENV_ALLOW_INSECURE_COOKIES));
+        }
+    }
+
 }
