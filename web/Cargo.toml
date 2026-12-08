@@ -48,4 +48,4 @@ tokio = { workspace = true, features = ["macros", "test-util"] }
 tower = { workspace = true, features = ["util"] }
 zip = { workspace = true }
 # Test-only TLS fixtures (see sync_pull_transport_tests.rs); aws_lc_rs matches the rustls provider the tests install, so no ring.
-rcgen = { version = "0.14.11", default-features = false, features = ["aws_lc_rs", "pem"] }
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
