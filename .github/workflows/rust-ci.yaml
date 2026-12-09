@@ -62,7 +62,7 @@ jobs:
       # --fail/--retry, so one GitHub error page became the "tarball" and broke CI.
       # install-action retries and checks the release checksum.
       - name: Install cargo-machete
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
           tool: cargo-machete
       - name: Detect unused dependencies
