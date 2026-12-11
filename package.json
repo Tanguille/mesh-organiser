@@ -50,7 +50,7 @@
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "bits-ui": "^2.24.0",
     "clsx": "^2.1.1",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.1.0",
     "mode-watcher": "^1.1.0",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
