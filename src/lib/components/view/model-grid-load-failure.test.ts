@@ -20,7 +20,11 @@ import {
 import ModelGrid from "./model-grid.svelte";
 
 vi.hoisted(() => {
-  window.matchMedia ??= (query: string) =>
+  // jsdom < 31.1 had no matchMedia and svelte/reactivity touched it at import
+  // time; jsdom >= 31.1 ships one that evaluates queries against the default
+  // 1024px viewport, which makes IsMobile's 1100px breakpoint match and hides
+  // the grid's right side. Force the wide desktop view the layout expects.
+  window.matchMedia = (query: string) =>
     ({
       matches: false,
       media: query,
