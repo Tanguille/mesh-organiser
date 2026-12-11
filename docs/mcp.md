@@ -35,7 +35,7 @@ The token is the user's **sync token**, the same one that links a desktop app to
 Two ways to read it:
 
 - **Browser.** Log in to the web UI and open `/api/v1/users/me` in the same browser. The token is the `sync_token` field. If it is `null`, use "Link account to desktop Mesh Organiser" from the user menu once to create one.
-- **curl.** The session cookie is `Secure`, so this works over HTTPS or on `localhost`. Use the account that owns the library, not the local administrator (`local@noemail.com`), which the web UI refuses for normal use.
+- **curl.** The session cookie is `Secure`, so this works over HTTPS or on `localhost` (or over plain HTTP when the server sets `ALLOW_INSECURE_COOKIES=true`). Use the account that owns the library, not the local administrator (`local@noemail.com`), which the web UI refuses for normal use.
 
   ```bash
   base=https://mesh.example.com
