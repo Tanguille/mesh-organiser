@@ -79,6 +79,13 @@ export interface Configuration {
   watch_downloads_folder: boolean;
   startup_page: StartupPages;
   trash_retention_days: number;
+  // Model search credentials, stored unencrypted like the rest of the file.
+  thingiverse_token: string;
+  myminifactory_api_key: string;
+  cults3d_username: string;
+  cults3d_api_key: string;
+  // Site ids (`ModelSite` variant names) the user turned off.
+  model_search_disabled_sites: string[];
 }
 
 export const MODEL_ORDER_LABELS: Record<OrderOptionModels, string> = {
@@ -187,6 +194,11 @@ export function configurationDefault(): Configuration {
     watch_downloads_folder: false,
     startup_page: "",
     trash_retention_days: 30,
+    thingiverse_token: "",
+    myminifactory_api_key: "",
+    cults3d_username: "",
+    cults3d_api_key: "",
+    model_search_disabled_sites: ["Sketchfab"],
   };
 }
 
@@ -203,6 +215,7 @@ export enum SettingSection {
   ThumbnailGenerationColorSection,
   BehaviourSectionAllPlatforms,
   CurrentUser,
+  ModelSites,
 }
 
 export const ISettingsApi = Symbol("ISettingsApi");
