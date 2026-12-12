@@ -45,7 +45,7 @@ bitflags = "2.13.2"
 chrono = "0.4.46"
 futures = "0.3.34"
 image = { version = "0.25.10", default-features = false }
-indexmap = "2.14.2"
+indexmap = "2.15.0"
 itertools = "0.15.0"
 libsqlite3-sys = "0.40.0"
 password-auth = "2.0.0"
