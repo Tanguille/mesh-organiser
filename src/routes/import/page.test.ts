@@ -18,14 +18,6 @@ import { importState, resetImportState } from "#lib/import.svelte";
 import Page from "./+page.svelte";
 
 vi.hoisted(() => {
-  // jsdom has no matchMedia; svelte/reactivity touches it at import time.
-  window.matchMedia ??= (query: string) =>
-    ({
-      matches: false,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }) as unknown as MediaQueryList;
 });
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
