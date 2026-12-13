@@ -15,14 +15,6 @@ import { wait } from "#lib/utils";
 import ModelCard from "./model.svelte";
 
 vi.hoisted(() => {
-  // jsdom has no matchMedia; svelte/reactivity touches it at import time.
-  window.matchMedia ??= (query: string) =>
-    ({
-      matches: false,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }) as unknown as MediaQueryList;
 });
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
