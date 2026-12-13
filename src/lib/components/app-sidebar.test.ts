@@ -7,7 +7,6 @@ import { sidebarState } from "#lib/sidebar_data.svelte";
 import AppSidebar from "./app-sidebar.svelte";
 
 const page = vi.hoisted(() => {
-
   return { url: new URL("http://localhost/") };
 });
 
