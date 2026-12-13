@@ -7,8 +7,7 @@ import { createModelInstance } from "#lib/api/shared/model_api";
 import { ISlicerApi } from "#lib/api/shared/slicer_api";
 import OpenInSlicerButton from "./open-in-slicer-button.svelte";
 
-vi.hoisted(() => {
-});
+vi.hoisted(() => {});
 afterEach(() => {
   cleanup();
   resetContainer();
