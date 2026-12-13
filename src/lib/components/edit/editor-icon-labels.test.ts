@@ -22,8 +22,7 @@ import ModelEdit from "./model.svelte";
 import GroupEdit from "./group.svelte";
 import { IResourceApi } from "#lib/api/shared/resource_api";
 
-vi.hoisted(() => {
-});
+vi.hoisted(() => {});
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/paths", () => ({ resolve: (path: string) => path }));
 vi.mock("$app/state", () => ({ page: { url: new URL("http://localhost/") } }));
