@@ -7,14 +7,6 @@ import { sidebarState } from "#lib/sidebar_data.svelte";
 import AppSidebar from "./app-sidebar.svelte";
 
 const page = vi.hoisted(() => {
-  // jsdom has no matchMedia; svelte/reactivity touches it at import time.
-  window.matchMedia ??= (query: string) =>
-    ({
-      matches: false,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }) as unknown as MediaQueryList;
 
   return { url: new URL("http://localhost/") };
 });
