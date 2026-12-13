@@ -233,9 +233,17 @@
         </div>
       {/if}
 
-      {#if enabled.length > 0 && failedSites.length === enabled.length}
+      {#if failedSites.length > 0}
         <p class="text-sm text-muted-foreground">
-          Search failed on {failedSites.map((site) => site.name).join(", ")}.
+          Search failed on
+          {failedSites
+            .map(
+              (site) =>
+                `${site.name}: ${
+                  modelSearch.statusBySite[site.site]?.error ?? "unknown error"
+                }`,
+            )
+            .join(" ")}
         </p>
       {/if}
 
