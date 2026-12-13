@@ -21,8 +21,7 @@ import { configurationMeta } from "#lib/configuration.svelte";
 import { createRawSnippet } from "svelte";
 import RightClickModels from "../view/right-click-models.svelte";
 
-vi.hoisted(() => {
-});
+vi.hoisted(() => {});
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/paths", () => ({ resolve: (path: string) => path }));
 vi.mock("$app/state", () => ({ page: { url: new URL("http://localhost/") } }));
