@@ -445,7 +445,11 @@ mod tests {
 
         let (status, _) = send(
             &app,
-            import("Printables", "https://makerworld.com/en/models/123", Some(&cookie)),
+            import(
+                "Printables",
+                "https://makerworld.com/en/models/123",
+                Some(&cookie),
+            ),
         )
         .await;
 
