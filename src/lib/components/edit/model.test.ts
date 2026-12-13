@@ -14,8 +14,7 @@ import { configuration } from "#lib/configuration.svelte";
 import { wait } from "#lib/utils";
 import ModelCard from "./model.svelte";
 
-vi.hoisted(() => {
-});
+vi.hoisted(() => {});
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/paths", () => ({ resolve: (path: string) => path }));
