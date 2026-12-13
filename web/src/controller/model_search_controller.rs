@@ -437,6 +437,21 @@ mod tests {
         }
     }
 
+    /// A Printables import of a MakerWorld URL, so a missing `page_url` check would reach the
+    /// download rather than being refused here.
+    #[tokio::test]
+    async fn import_with_another_sites_page_url_is_a_bad_request() {
+        let (_dir, app, cookie) = logged_in_app("").await;
+
+        let (status, _) = send(
+            &app,
+            import("Printables", "https://makerworld.com/en/models/123", Some(&cookie)),
+        )
+        .await;
+
+        assert_eq!(status, axum::http::StatusCode::BAD_REQUEST);
+    }
+
     #[tokio::test]
     async fn import_from_makerworld_is_refused_with_the_download_error() {
         let (_dir, app, cookie) = logged_in_app("").await;
