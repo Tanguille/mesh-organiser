@@ -8,13 +8,6 @@ import { ISlicerApi } from "#lib/api/shared/slicer_api";
 import OpenInSlicerButton from "./open-in-slicer-button.svelte";
 
 vi.hoisted(() => {
-  window.matchMedia ??= (query: string) =>
-    ({
-      matches: false,
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-    }) as unknown as MediaQueryList;
 });
 afterEach(() => {
   cleanup();
