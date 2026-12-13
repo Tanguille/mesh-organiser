@@ -17,8 +17,7 @@ import {
 import { importState, resetImportState } from "#lib/import.svelte";
 import Page from "./+page.svelte";
 
-vi.hoisted(() => {
-});
+vi.hoisted(() => {});
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/paths", () => ({ resolve: (path: string) => path }));
