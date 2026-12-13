@@ -20,8 +20,7 @@ import { ISlicerApi } from "#lib/api/shared/slicer_api";
 import { configurationMeta } from "#lib/configuration.svelte";
 import ModelEdit from "./model.svelte";
 
-vi.hoisted(() => {
-});
+vi.hoisted(() => {});
 const notify = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
