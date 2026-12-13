@@ -437,7 +437,7 @@ mod tests {
         }
     }
 
-    /// A Printables import of a MakerWorld URL, so a missing `page_url` check would reach the
+    /// A Printables import of a `MakerWorld` URL, so a missing `page_url` check would reach the
     /// download rather than being refused here.
     #[tokio::test]
     async fn import_with_another_sites_page_url_is_a_bad_request() {
