@@ -20,15 +20,7 @@ import { ISlicerApi } from "#lib/api/shared/slicer_api";
 import { configurationMeta } from "#lib/configuration.svelte";
 import ModelEdit from "./model.svelte";
 
-vi.hoisted(() => {
-  window.matchMedia ??= (query: string) =>
-    ({
-      matches: false,
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-    }) as unknown as MediaQueryList;
-});
+vi.hoisted(() => {});
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/paths", () => ({ resolve: (path: string) => path }));
 vi.mock("$app/state", () => ({ page: { url: new URL("http://localhost/") } }));
