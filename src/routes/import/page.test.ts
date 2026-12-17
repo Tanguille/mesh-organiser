@@ -22,16 +22,7 @@ import { importState, resetImportState } from "#lib/import.svelte";
 import { clearSearch, modelSearch } from "#lib/model_search.svelte";
 import Page from "./+page.svelte";
 
-vi.hoisted(() => {
-  // jsdom has no matchMedia; svelte/reactivity touches it at import time.
-  window.matchMedia ??= (query: string) =>
-    ({
-      matches: false,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }) as unknown as MediaQueryList;
-});
+vi.hoisted(() => {});
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/paths", () => ({ resolve: (path: string) => path }));

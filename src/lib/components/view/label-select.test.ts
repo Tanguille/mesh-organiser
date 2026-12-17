@@ -22,9 +22,7 @@ const available = [
 
 describe("LabelSelect", () => {
   beforeAll(() => {
-    // jsdom lacks pointer capture and scrollIntoView, which bits-ui Select calls.
-    Element.prototype.hasPointerCapture ??= () => false;
-    Element.prototype.releasePointerCapture ??= () => {};
+    // jsdom lacks scrollIntoView, which bits-ui Select calls.
     Element.prototype.scrollIntoView ??= () => {};
   });
 

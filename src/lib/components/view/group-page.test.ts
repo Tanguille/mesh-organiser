@@ -15,7 +15,7 @@ import { IResourceApi } from "#lib/api/shared/resource_api";
 import GroupPage from "./group-page.svelte";
 
 vi.hoisted(() => {
-  window.matchMedia ??= (query: string) =>
+  window.matchMedia = (query: string) =>
     ({
       matches: false,
       media: query,
