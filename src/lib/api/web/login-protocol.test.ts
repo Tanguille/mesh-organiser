@@ -18,3 +18,21 @@ it("sends credentials when logging in with a password", async () => {
     },
   );
 });
+
+it.each([true, false])(
+  "asks the server for its sign-in methods and reports oidc %s",
+  async (oidc) => {
+    const request = vi.fn().mockResolvedValue({ oidc });
+    const api = new WebUserLoginApi({
+      request,
+    } as unknown as IServerRequestApi);
+
+    const isEnabled = await api.isOidcEnabled();
+
+    expect(isEnabled).toBe(oidc);
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      "/login/methods",
+      HttpMethod.GET,
+    );
+  },
+);

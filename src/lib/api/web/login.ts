@@ -18,6 +18,15 @@ export class WebUserLoginApi implements IUserLoginApi, IUserLogoutApi {
     });
   }
 
+  async isOidcEnabled(): Promise<boolean> {
+    const methods = await this.requestApi.request<{ oidc: boolean }>(
+      "/login/methods",
+      HttpMethod.GET,
+    );
+
+    return methods.oidc;
+  }
+
   async logoutCurrentUser(): Promise<void> {
     await this.requestApi.request<void>("/logout", HttpMethod.POST);
   }
