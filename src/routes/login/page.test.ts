@@ -25,7 +25,7 @@ const toastError = vi.hoisted(() => vi.fn());
 const page = vi.hoisted(() => ({ url: new URL("http://localhost/login") }));
 
 vi.mock("$app/navigation", () => ({ goto }));
-vi.mock("$app/paths", () => ({ resolve: (path: string) => path }));
+vi.mock("$app/paths", () => ({ resolve: (path: string) => `/base${path}` }));
 vi.mock("$app/state", () => ({ page }));
 vi.mock("svelte-sonner", () => ({ toast: { error: toastError } }));
 
@@ -92,7 +92,7 @@ describe("login +page", () => {
     render(Page);
 
     const link = await screen.findByRole("link", ssoLinkQuery);
-    expect(link.getAttribute("href")).toBe("/api/v1/login/oidc");
+    expect(link.getAttribute("href")).toBe("/base/api/v1/login/oidc");
     // The only two values SvelteKit reads as on.
     expect(["", "true"]).toContain(link.getAttribute("data-sveltekit-reload"));
   });
@@ -153,7 +153,7 @@ describe("login +page", () => {
         "alice@example.test",
         "test-password",
       );
-      await vi.waitFor(() => expect(location.href).toBe("/"));
+      await vi.waitFor(() => expect(location.href).toBe("/base/"));
       expect(toastError).not.toHaveBeenCalled();
     },
   );
@@ -235,7 +235,9 @@ describe("login +page", () => {
 
     render(Page);
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledExactlyOnceWith("/"));
+    await vi.waitFor(() =>
+      expect(goto).toHaveBeenCalledExactlyOnceWith("/base/"),
+    );
     await settle();
     expect(loginApi.isOidcEnabled).not.toHaveBeenCalled();
   });

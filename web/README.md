@@ -77,7 +77,7 @@ Users can sign in through an identity provider such as Authentik, Authelia, Keyc
 | OIDC_REDIRECT_URL  | Public callback URL: `https://mesh.example.com/api/v1/login/oidc/callback` | Yes      |
 | OIDC_ALLOWED_GROUP | Only members of this group may sign in through the provider                | No       |
 
-The login page then shows "Sign in with SSO".
+Put them in the same `environment:` list as the variables above. The login page then shows "Sign in with SSO".
 
 **Accounts are linked, not created.** An administrator creates the account first. The first sign-in links it when the provider sends the same email address with `email_verified: true`. After that the link stays, even if either address changes. The `local@noemail.com` account is never linked.
 
@@ -88,6 +88,7 @@ The login page then shows "Sign in with SSO".
 - **Keycloak** needs a group membership mapper for `groups`. It sends `/group` unless you turn off "Full group path".
 - **Groups** are checked when signing in. Removing someone from the group does not end a session they already have, and does not block their Mesh Organiser password.
 - **Users can change their own Mesh Organiser email address**, so someone can enter a colleague's address before that colleague's first sign-in and receive their link. To undo a link, or to link a user you recreated at the provider, stop the server and run `DELETE FROM user_identities WHERE identity_user_id = <user id>;` on `db.sqlite`.
+- **Serve Mesh Organiser at the root of its host** (`https://mesh.example.com/`, not `https://example.com/mesh/`). After a sign-in the server sends the browser to `/` or `/login`.
 - **A provider with a private certificate authority:** mount a PEM file that has your CA certificate and the public root certificates, and set `SSL_CERT_FILE` to its path. The file replaces the built-in root certificates.
 
 ### Configuration

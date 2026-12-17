@@ -148,8 +148,10 @@ async fn sign_in(
     let attempt = attempt
         .filter(|attempt| params.state.as_ref() == Some(&attempt.state))
         .ok_or(Refusal::Failed)?;
+    // A provider error is usually the user cancelling or the provider failing, not a refusal of the
+    // account: the group check below is what sends Denied.
     if params.error.is_some() {
-        return Err(Refusal::Denied);
+        return Err(Refusal::Failed);
     }
     let code = params.code.ok_or(Refusal::Failed)?;
 
