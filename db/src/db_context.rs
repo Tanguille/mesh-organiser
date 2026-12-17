@@ -62,34 +62,6 @@ pub async fn setup_db(sqlite_path: &Path, sqlite_backup_dir: &Path) -> DbContext
             .expect("Failed to vacuum database after migrations");
     }
 
-    // A reopened backup must not issue events under its former writer counter.
-    let mut transaction = db
-        .begin_with("BEGIN IMMEDIATE")
-        .await
-        .expect("failed to start writer rotation");
-    sqlx::query("INSERT OR IGNORE INTO local_causal_writers (replica_id) SELECT replica_id FROM group_causal_replica WHERE singleton = 1")
-        .execute(&mut *transaction)
-        .await
-        .expect("failed to preserve causal writer");
-    // A missing singleton row is tolerated: the register below then inserts nothing, and the
-    // library must still open rather than abort startup.
-    sqlx::query("UPDATE group_causal_replica SET replica_id = ?, counter = 0 WHERE singleton = 1")
-        .bind(crate::random_hex_32())
-        .execute(&mut *transaction)
-        .await
-        .expect("failed to rotate causal writer");
-    sqlx::query("INSERT INTO local_causal_writers (replica_id) SELECT replica_id FROM group_causal_replica WHERE singleton = 1")
-        .execute(&mut *transaction)
-        .await
-        .expect("failed to register causal writer");
-    crate::sync_transport::rotate_all(&mut transaction)
-        .await
-        .expect("failed to rotate account writers");
-    transaction
-        .commit()
-        .await
-        .expect("failed to commit writer rotation");
-
     db
 }
 
@@ -258,23 +230,5 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(ids, vec![(1,), (3,), (5,)]);
-    }
-
-    /// A database whose causal writer singleton row is gone must still open.
-    #[tokio::test]
-    async fn setup_db_opens_without_causal_writer_row() {
-        let dir = tempfile::tempdir().unwrap();
-        let db_path = dir.path().join("db.sqlite");
-        let backup_dir = dir.path().join("backups");
-
-        let db = super::setup_db(&db_path, &backup_dir).await;
-        sqlx::query("DELETE FROM group_causal_replica")
-            .execute(&db)
-            .await
-            .unwrap();
-        db.close().await;
-
-        let db = super::setup_db(&db_path, &backup_dir).await;
-        db.close().await;
     }
 }
