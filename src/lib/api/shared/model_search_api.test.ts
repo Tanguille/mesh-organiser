@@ -29,26 +29,26 @@ function result(
   };
 }
 
-const siteOrder = ["Printables", "MakerWorld", "Sketchfab"];
+const siteOrder = ["Printables", "MakerWorld", "Thingiverse", "Sketchfab"];
 
 describe("mergeSearchResults", () => {
-  it("merges the same title and author from two sites into one card with the Printables listing as primary", () => {
-    const printables = result("Printables", "p1", {
+  it("merges the same title and author from two sites into one card with the first site's listing as primary", () => {
+    const makerworld = result("MakerWorld", "m1", {
       title: "Benchy",
       author: "Prusa",
     });
-    const makerworld = result("MakerWorld", "m1", {
+    const thingiverse = result("Thingiverse", "t1", {
       title: "Benchy",
       author: "Prusa",
     });
 
     const cards = mergeSearchResults(
-      { Printables: [printables], MakerWorld: [makerworld] },
+      { MakerWorld: [makerworld], Thingiverse: [thingiverse] },
       siteOrder,
     );
 
     expect(cards).toEqual([
-      { primary: printables, sources: [printables, makerworld] },
+      { primary: makerworld, sources: [makerworld, thingiverse] },
     ]);
   });
 

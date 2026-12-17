@@ -84,7 +84,7 @@ After booting the server, in your data folder will be a config.json. This file a
 
 ### Model site search
 
-The import page can search model sites such as Printables, Thingiverse and Cults3D. The server makes the searches and downloads, so the sites see the server's address, not the browser's. Printables, MakerWorld and the other sites without a key work as is. Thingiverse, MyMiniFactory and Cults3D need a key of your own, which you set in the server's `config.json`, next to the parameters above:
+The import page can search model sites such as Printables, Thingiverse and Cults3D. The server makes the searches, so the sites see the server's address, not the browser's. Printables, MakerWorld and the other sites without a key can be searched as is. Thingiverse, MyMiniFactory and Cults3D need a key of your own, which you set in the server's `config.json`, next to the parameters above:
 
 ```json
 {
@@ -100,4 +100,4 @@ The import page can search model sites such as Printables, Thingiverse and Cults
 
 The keys are stored unencrypted in the file and are shared by every user of the server. No API route returns them. Restart the server after editing the file.
 
-Each browser keeps its own on/off choice of sites. Importing a result downloads and imports it inside one request, so a large model can run past your reverse proxy's timeout, the same as a large upload.
+Each browser keeps its own on/off choice of sites. Only Thingiverse results import directly; a result of any other site opens its page in a new tab. The server downloads and imports a Thingiverse result inside one request, so a large model can run past your reverse proxy's timeout, the same as a large upload.

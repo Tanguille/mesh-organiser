@@ -198,8 +198,9 @@ impl ModelSite {
     #[must_use]
     pub const fn direct_import(self) -> bool {
         match self {
-            Self::Printables | Self::Thingiverse => true,
-            Self::MakerWorld
+            Self::Thingiverse => true,
+            Self::Printables
+            | Self::MakerWorld
             | Self::MyMiniFactory
             | Self::Cults3d
             | Self::CrealityCloud
@@ -328,10 +329,6 @@ pub async fn download(
     browser_cookies: Option<&str>,
 ) -> Result<DownloadResult, ServiceError> {
     let (files, allowed_hosts) = match site {
-        ModelSite::Printables => (
-            printables::files(printables::API_BASE, id).await?,
-            printables::DOWNLOAD_HOSTS,
-        ),
         ModelSite::Thingiverse => (
             thingiverse::files(thingiverse::API_BASE, id, &configuration.thingiverse_token).await?,
             thingiverse::DOWNLOAD_HOSTS,
@@ -344,7 +341,8 @@ pub async fn download(
                 makerworld::DOWNLOAD_HOSTS,
             )
         }
-        ModelSite::MyMiniFactory
+        ModelSite::Printables
+        | ModelSite::MyMiniFactory
         | ModelSite::Cults3d
         | ModelSite::CrealityCloud
         | ModelSite::Nexprint
@@ -578,8 +576,7 @@ fn has_allowed_host(url: &Url, allowed_hosts: &[&str]) -> bool {
 
 /// Whether `url` is `https` on any direct-import site's download host.
 fn is_download_host(url: &Url) -> bool {
-    has_allowed_host(url, printables::DOWNLOAD_HOSTS)
-        || has_allowed_host(url, thingiverse::DOWNLOAD_HOSTS)
+    has_allowed_host(url, thingiverse::DOWNLOAD_HOSTS)
         || has_allowed_host(url, makerworld::DOWNLOAD_HOSTS)
 }
 
@@ -1086,10 +1083,10 @@ mod tests {
 
     #[test]
     fn is_allowed_download_url_needs_https_and_an_exact_host() {
-        let allowed = &["files.printables.com"];
+        let allowed = &["cdn.thingiverse.com"];
 
         assert!(super::is_allowed_download_url(
-            "https://files.printables.com/media/a.stl",
+            "https://cdn.thingiverse.com/media/a.stl",
             allowed
         ));
         assert!(!super::is_allowed_download_url(
@@ -1097,11 +1094,11 @@ mod tests {
             allowed
         ));
         assert!(!super::is_allowed_download_url(
-            "http://files.printables.com/media/a.stl",
+            "http://cdn.thingiverse.com/media/a.stl",
             allowed
         ));
         assert!(!super::is_allowed_download_url(
-            "https://files.printables.com.evil.test/a.stl",
+            "https://cdn.thingiverse.com.evil.test/a.stl",
             allowed
         ));
     }
@@ -1109,13 +1106,10 @@ mod tests {
     #[test]
     fn is_download_host_accepts_only_https_files_of_direct_import_sites() {
         assert!(super::is_download_host(
-            &reqwest::Url::parse("https://files.printables.com/x").unwrap()
-        ));
-        assert!(super::is_download_host(
             &reqwest::Url::parse("https://cdn.thingiverse.com/x").unwrap()
         ));
         assert!(!super::is_download_host(
-            &reqwest::Url::parse("http://files.printables.com/x").unwrap()
+            &reqwest::Url::parse("https://files.printables.com/x").unwrap()
         ));
         assert!(!super::is_download_host(
             &reqwest::Url::parse("http://cdn.thingiverse.com/x").unwrap()
@@ -1167,7 +1161,7 @@ mod tests {
                 search_result(super::ModelSite::MakerWorld, true, false),
                 search_result(super::ModelSite::MakerWorld, false, false),
                 search_result(super::ModelSite::Nexprint, true, false),
-                search_result(super::ModelSite::Printables, true, true),
+                search_result(super::ModelSite::Thingiverse, true, true),
             ],
             total: None,
             has_more: false,
@@ -1220,6 +1214,7 @@ mod tests {
     #[tokio::test]
     async fn download_browser_cookies_open_no_site_without_a_download() {
         for site in [
+            super::ModelSite::Printables,
             super::ModelSite::MyMiniFactory,
             super::ModelSite::Cults3d,
             super::ModelSite::CrealityCloud,
@@ -1359,7 +1354,7 @@ mod tests {
             &format!("{}/benchy.stl", server.uri()),
         )];
 
-        let result = super::download_files(files, &["files.printables.com"], "Benchy").await;
+        let result = super::download_files(files, &["cdn.thingiverse.com"], "Benchy").await;
 
         assert_eq!(internal_error(result), "Unexpected download host");
     }
@@ -1400,7 +1395,7 @@ mod tests {
         let printables = &sites[0];
         assert_eq!(printables.name, "Printables");
         assert!(printables.usable);
-        assert!(printables.direct_import);
+        assert!(!printables.direct_import);
         let makerworld = &sites[1];
         assert_eq!(makerworld.name, "MakerWorld");
         assert_eq!(makerworld.home_url, "https://makerworld.com/");
@@ -1535,6 +1530,7 @@ mod tests {
         // it off the network. The id is no number, so a lost refusal fails on it instead of
         // calling the site.
         for site in [
+            super::ModelSite::Printables,
             super::ModelSite::MakerWorld,
             super::ModelSite::MyMiniFactory,
             super::ModelSite::Cults3d,

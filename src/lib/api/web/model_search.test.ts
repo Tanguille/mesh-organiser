@@ -28,12 +28,12 @@ vi.mock("$app/paths", () => ({ resolve: (path: string) => path }));
 vi.mock("$app/state", () => ({ page: {} }));
 
 const result: ModelSearchResult = {
-  site: "Printables",
+  site: "Thingiverse",
   id: "123",
   title: "Benchy",
   author: null,
   thumbnail_url: null,
-  page_url: "https://www.printables.com/model/123",
+  page_url: "https://www.thingiverse.com/thing:123",
   license: null,
   free: true,
   tags: ["boat"],
@@ -58,17 +58,17 @@ describe("WebModelSearchApi", () => {
       .mockResolvedValue({ results: [], total: 0, has_more: false });
     const api = createApi(request);
 
-    await api.search("Printables", "a b", 2);
+    await api.search("Thingiverse", "a b", 2);
 
     expect(request.mock.calls).toEqual([
-      ["/model_search/Printables?text=a+b&page=2", HttpMethod.GET],
+      ["/model_search/Thingiverse?text=a+b&page=2", HttpMethod.GET],
     ]);
   });
 
   it("getLinkedPages POSTs the urls and returns the server's linked ones", async () => {
     const request = vi.fn().mockResolvedValue([result.page_url]);
     const api = createApi(request);
-    const urls = [result.page_url, "https://www.printables.com/model/456"];
+    const urls = [result.page_url, "https://www.thingiverse.com/thing:456"];
 
     await expect(api.getLinkedPages(urls)).resolves.toEqual([result.page_url]);
 

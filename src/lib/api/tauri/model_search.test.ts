@@ -17,12 +17,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 
 const result: ModelSearchResult = {
-  site: "Printables",
+  site: "Thingiverse",
   id: "12345",
   title: "3D Benchy",
-  author: "Prusa Research",
+  author: "maker_one",
   thumbnail_url: null,
-  page_url: "https://www.printables.com/model/12345-3d-benchy",
+  page_url: "https://www.thingiverse.com/thing:12345",
   license: null,
   free: true,
   tags: ["boat", "calibration"],
@@ -48,12 +48,12 @@ describe("TauriModelSearchApi", () => {
     const page = { results: [], total: 0, has_more: false };
     mocks.invoke.mockResolvedValue(page);
 
-    await expect(createApi().search("Printables", "benchy", 2)).resolves.toBe(
+    await expect(createApi().search("Thingiverse", "benchy", 2)).resolves.toBe(
       page,
     );
 
     expect(mocks.invoke).toHaveBeenCalledWith("search_model_site", {
-      site: "Printables",
+      site: "Thingiverse",
       text: "benchy",
       page: 2,
     });
@@ -80,14 +80,14 @@ describe("TauriModelSearchApi", () => {
     await createApi().importResult(result);
 
     expect(mocks.invoke).toHaveBeenCalledWith("download_search_result", {
-      site: "Printables",
+      site: "Thingiverse",
       id: "12345",
       title: "3D Benchy",
     });
     expect(mocks.importRemoteFiles).toHaveBeenCalledWith(
       ["/tmp/download/3D Benchy"],
       true,
-      "https://www.printables.com/model/12345-3d-benchy",
+      "https://www.thingiverse.com/thing:12345",
       ["boat", "calibration"],
     );
   });
