@@ -10,6 +10,7 @@ pub mod download_file_service;
 pub mod export_service;
 pub mod import_service;
 pub mod import_state;
+pub mod makerworld_service;
 pub mod resource_service;
 pub mod service_error;
 pub mod slicer_service;

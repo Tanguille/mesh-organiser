@@ -80,3 +80,42 @@ describe("ServerRequestApi failed responses", () => {
     },
   );
 });
+
+// Browsers' native fetch throws "Illegal invocation" unless called unbound or on
+// window, which broke every web API call, login included. Node's fetch has no
+// such check, so this fake reproduces the browser's.
+function browserLikeFetch(this: unknown): Promise<Response> {
+  if (this !== undefined && this !== globalThis) {
+    return Promise.reject(
+      new TypeError(
+        "Failed to execute 'fetch' on 'Window': Illegal invocation",
+      ),
+    );
+  }
+
+  return Promise.resolve(new Response(null, { status: 204 }));
+}
+
+describe("ServerRequestApi fetch binding", () => {
+  const api = new ServerRequestApi("https://mesh.example", browserLikeFetch);
+
+  it.each([
+    [
+      "request",
+      () => api.request("/login/password", HttpMethod.POST, { email: "e" }),
+    ],
+    [
+      "requestBinary",
+      () => api.requestBinary("/blobs/1/bytes", HttpMethod.GET),
+    ],
+    [
+      "sendBinary",
+      () => api.sendBinary("/models", HttpMethod.POST, new File([], "x.bin")),
+    ],
+  ])(
+    "%s calls a native-like fetch without binding it to the instance",
+    async (_name, call) => {
+      await expect(call()).resolves.toBeDefined();
+    },
+  );
+});

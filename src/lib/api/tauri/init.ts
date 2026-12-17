@@ -116,6 +116,7 @@ export async function initTauriLocalApis(): Promise<void> {
     await tauriImport.handleDeepLink({
       download_url: state.deep_link_url,
       source_url: null,
+      source_tags: [],
     });
   }
 

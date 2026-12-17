@@ -12,16 +12,7 @@ import { IGroupApi } from "#lib/api/shared/group_api";
 import { IShareApi, type Share } from "#lib/api/shared/share_api";
 import Page from "./+page.svelte";
 
-vi.hoisted(() => {
-  // jsdom has no matchMedia; svelte/reactivity touches it at import time.
-  window.matchMedia ??= (query: string) =>
-    ({
-      matches: false,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }) as unknown as MediaQueryList;
-});
+vi.hoisted(() => {});
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/paths", () => ({ resolve: (path: string) => path }));

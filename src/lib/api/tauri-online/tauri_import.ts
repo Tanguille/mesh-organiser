@@ -32,11 +32,13 @@ export async function uploadModels(
   recursive: boolean,
   sourceUrl: string | null,
   openInSlicer: boolean,
+  sourceTags: string[] | null = null,
 ): Promise<UploadResult> {
   return await invoke<UploadResult>("upload_models_to_remote_server", {
     paths: paths,
     recursive: recursive,
     sourceUrl: sourceUrl,
+    sourceTags: sourceTags,
     openInSlicer: openInSlicer,
   });
 }
@@ -69,6 +71,7 @@ export class TauriWebImportApi extends TauriImportApi {
         recursive,
         sourceUrl ?? null,
         directOpenInSlicer,
+        settings.source_tags ?? null,
       );
       const noGroup = [];
       const groupMap: Record<number, DirectoryScanModel[]> = {};

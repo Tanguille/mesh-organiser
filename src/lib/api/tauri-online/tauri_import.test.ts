@@ -48,4 +48,43 @@ describe("TauriWebImportApi.startImportProcess", () => {
     expect(importState.status).toBe(ImportStatus.Failure);
     expect(importState.failure_reason).toBe("server unreachable");
   });
+
+  it.each([
+    [
+      "with source_tags",
+      { source_tags: ["boat", "benchy"] },
+      ["boat", "benchy"],
+    ],
+    ["without source_tags", {}, null],
+  ])(
+    "uploads %s passing sourceTags through",
+    async (_name, settings, expected) => {
+      invoke.mockResolvedValueOnce({ uploaded_models: [] });
+      const api = new TauriWebImportApi(
+        {} as IServerRequestApi,
+        {} as IGroupApi,
+      );
+
+      const result = await api.startImportProcess(["/a.stl"], {
+        source_url: "https://www.printables.com/model/1-benchy",
+        direct_open_in_slicer: true,
+        recursive: false,
+        ...settings,
+      });
+
+      expect(invoke.mock.calls).toEqual([
+        [
+          "upload_models_to_remote_server",
+          {
+            paths: ["/a.stl"],
+            recursive: false,
+            sourceUrl: "https://www.printables.com/model/1-benchy",
+            sourceTags: expected,
+            openInSlicer: true,
+          },
+        ],
+      ]);
+      expect(result.status).toBe(ImportStatus.Finished);
+    },
+  );
 });

@@ -32,6 +32,8 @@ export interface ImportModelSettings {
   recursive?: boolean;
   direct_open_in_slicer?: boolean;
   source_url?: string;
+  // Tags read from the source page; when absent the import looks them up itself.
+  source_tags?: string[];
   import_as_path?: boolean;
 }
 
