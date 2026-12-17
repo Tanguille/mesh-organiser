@@ -51,6 +51,8 @@ After you started the mesh organiser web server (with for example `docker compos
 
 Create a new user in the settings using the local account. Optionally edit this new user and give it the `Admin user` flag. Then log out of the local account, and into your newly created account. You are now ready to use Mesh Organiser Web!
 
+On a phone, open the server in Chrome and choose **Install app** (or **Add to home screen**) from the menu. The library then opens full screen from its own icon.
+
 ### Environment variables
 
 | Key                    | Value                                        | Default    | Required |
