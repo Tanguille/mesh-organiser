@@ -35,8 +35,8 @@ RUN groupadd -r appuser && useradd -r -g appuser appuser
 COPY --from=build --chown=appuser:appuser /out/web .
 COPY --from=build --chown=appuser:appuser /source/build ./www
 
-# ca-certificates: without root certificates the server can't build an HTTPS client, so model site
-# search and every other outbound request fail.
+# ca-certificates: without root certificates the server can't build an HTTPS client, so every
+# outbound request fails.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates wget \
     && rm -rf /var/lib/apt/lists/*
 
