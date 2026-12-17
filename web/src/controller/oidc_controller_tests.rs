@@ -646,10 +646,10 @@ async fn a_callback_without_a_usable_attempt_cookie_never_exchanges_the_code() {
 #[tokio::test]
 async fn a_callback_without_a_code_never_asks_for_tokens() {
     let queries: [(&str, &str, MakeQuery); 3] = [
-        ("provider error", DENIED, |attempt| {
+        ("provider error", FAILED, |attempt| {
             format!("error=access_denied&state={}", attempt.state)
         }),
-        ("provider error and a code", DENIED, |attempt| {
+        ("provider error and a code", FAILED, |attempt| {
             format!("code=code&error=access_denied&state={}", attempt.state)
         }),
         ("no code", FAILED, |attempt| {
