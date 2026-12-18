@@ -596,6 +596,26 @@ pub async fn purge_trashed_models(db: &DbContext, retention_days: u32) -> Result
     Ok(result.rows_affected())
 }
 
+/// Which of `links` are already the link of one of the user's models. Trashed models don't count.
+pub async fn get_used_links(
+    db: &DbContext,
+    user: &User,
+    links: &[String],
+) -> Result<Vec<String>, DbError> {
+    if links.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut query_builder = QueryBuilder::new(
+        "SELECT DISTINCT model_url FROM models WHERE model_deleted IS NULL AND model_user_id = ",
+    );
+    query_builder.push_bind(user.id);
+    query_builder.push(" AND model_url IN ");
+    push_in(&mut query_builder, links);
+
+    query_builder.build_query_scalar().fetch_all(db).await
+}
+
 // TODO: Can we make a get model via sha256?
 /// Includes trashed models: the import dedupe restores them, and blob downloads only need ownership.
 pub async fn get_model_id_via_sha256(

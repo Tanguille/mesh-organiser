@@ -60,6 +60,17 @@ pub struct Configuration {
     pub startup_page: String,
     /// Days a trashed model is kept before it is permanently deleted.
     pub trash_retention_days: u32,
+    /// Thingiverse app token, sent as `Authorization: Bearer`. Empty when unset.
+    pub thingiverse_token: String,
+    /// `MyMiniFactory` API key, sent as the `key` query parameter. Empty when unset.
+    pub myminifactory_api_key: String,
+    /// `Cults3D` nick, the HTTP Basic user. Empty when unset.
+    pub cults3d_username: String,
+    /// `Cults3D` API key, the HTTP Basic password. Empty when unset.
+    pub cults3d_api_key: String,
+    /// Model search sites the user turned off, by `ModelSite` name. Strings, not the enum: one
+    /// unknown site (removed in a later version, or a downgrade) would fail the whole settings file.
+    pub model_search_disabled_sites: Vec<String>,
 }
 
 impl Default for Configuration {
@@ -113,6 +124,11 @@ impl Default for Configuration {
             watch_downloads_folder: false,
             startup_page: String::default(),
             trash_retention_days: 30,
+            thingiverse_token: String::default(),
+            myminifactory_api_key: String::default(),
+            cults3d_username: String::default(),
+            cults3d_api_key: String::default(),
+            model_search_disabled_sites: vec![String::from("Sketchfab")],
         }
     }
 }
@@ -136,6 +152,11 @@ mod tests {
         assert!(!config.export_metadata);
         assert!(config.fallback_3mf_thumbnail);
         assert!(config.prefer_3mf_thumbnail);
+        assert_eq!(config.thingiverse_token, "");
+        assert_eq!(config.myminifactory_api_key, "");
+        assert_eq!(config.cults3d_username, "");
+        assert_eq!(config.cults3d_api_key, "");
+        assert_eq!(config.model_search_disabled_sites, vec!["Sketchfab"]);
     }
 
     // (a) A settings file with no slicer key must stay None, not run the

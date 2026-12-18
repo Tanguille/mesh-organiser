@@ -5,7 +5,7 @@ use std::{
 };
 
 use regex::Regex;
-use reqwest::{Response, header::CONTENT_DISPOSITION};
+use reqwest::{Client, Response, header::CONTENT_DISPOSITION};
 use serde::Serialize;
 use tokio::{fs::File, io::AsyncWriteExt};
 
@@ -20,6 +20,8 @@ static FILENAME_QUOTED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"filename\s*=\s*"([^"]*)""#).expect("valid regex literal"));
 static FILENAME_UNQUOTED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"filename\s*=\s*([^;\s]+)").expect("valid regex literal"));
+/// What `reqwest::get` builds per call, kept so the existing downloads reuse their connections.
+static DEFAULT_CLIENT: LazyLock<Client> = LazyLock::new(Client::new);
 static MAKERWORLD_MODEL_PAGE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"(?i)https://(?:www\.)?makerworld\.com(?:\.cn)?",
@@ -124,8 +126,12 @@ fn printables_model_page(url: &str) -> Option<String> {
 /// Downloads the resource at `url` into `dir` (caller-provided; no temp dir created).
 /// Uses Content-Disposition or URL path segment for filename, cleanses it, writes to `dir`.
 /// Returns the file path and the response URL (for callers that need redirect/site logic).
-async fn download_file_to_dir(url: &str, dir: &Path) -> Result<(PathBuf, String), ServiceError> {
-    let mut response = reqwest::get(url).await?;
+pub(crate) async fn download_file_to_dir(
+    client: &Client,
+    url: &str,
+    dir: &Path,
+) -> Result<(PathBuf, String), ServiceError> {
+    let mut response = client.get(url).send().await?;
 
     if !response.status().is_success() {
         return Err(ServiceError::InternalError(format!(
@@ -155,7 +161,8 @@ async fn download_file_to_dir(url: &str, dir: &Path) -> Result<(PathBuf, String)
 /// Simple download into a caller-provided directory. No site-specific `filename`/`source_uri` logic.
 /// Returns `DownloadResult` with `path` set and `source_uri: None`.
 pub async fn download_file_to(url: &str, dir: &Path) -> Result<DownloadResult, ServiceError> {
-    let (path, _) = download_file_to_dir(url, dir).await?;
+    let (path, _) = download_file_to_dir(&DEFAULT_CLIENT, url, dir).await?;
+
     Ok(DownloadResult {
         path: path_to_utf8(&path)?.to_string(),
         source_uri: None,
@@ -170,7 +177,8 @@ pub async fn download_file(
 ) -> Result<DownloadResult, ServiceError> {
     let temp_dir = get_temp_dir("download");
 
-    let (mut file_path, response_url) = download_file_to_dir(url, &temp_dir).await?;
+    let (mut file_path, response_url) =
+        download_file_to_dir(&DEFAULT_CLIENT, url, &temp_dir).await?;
 
     let redirect_url_filename = response_url.split('/').next_back().map_or_else(
         || "model.stl".to_string(),
@@ -579,5 +587,30 @@ mod tests {
 
             assert_eq!(page, None, "{url}");
         }
+    }
+
+    /// Serves `response` for GET `route` on a fresh Wiremock server.
+    async fn serve(route: &str, response: wiremock::ResponseTemplate) -> wiremock::MockServer {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .and(wiremock::matchers::path(route))
+            .respond_with(response)
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        server
+    }
+
+    #[tokio::test]
+    async fn download_file_to_404_is_an_error() {
+        let server = serve("/missing.stl", wiremock::ResponseTemplate::new(404)).await;
+        let dir = tempfile::tempdir().unwrap();
+
+        let result =
+            super::download_file_to(&format!("{}/missing.stl", server.uri()), dir.path()).await;
+
+        assert!(result.is_err());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     }
 }

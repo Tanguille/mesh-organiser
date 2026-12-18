@@ -783,6 +783,10 @@ pub fn run() {
             api::upload_models_to_remote_server,
             api::blobs_to_path,
             api::set_last_sync_time,
+            api::get_model_search_sites,
+            api::search_model_site,
+            api::get_linked_pages,
+            api::download_search_result,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application");

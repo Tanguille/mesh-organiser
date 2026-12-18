@@ -1,7 +1,8 @@
 /**
  * Pins that desktop online-account mode builds its web APIs for the logged-in
  * server user, not the global current user: on desktop that is the local user,
- * with a local id and the server url as its syncUrl.
+ * with a local id and the server url as its syncUrl. Also that its model search
+ * asks the server, not the local database, which results are in the library.
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +11,7 @@ import { getContainer, resetContainer } from "../dependency_injection";
 import { IBlobApi, type Blob } from "../shared/blob_api";
 import { HttpMethod, IServerRequestApi } from "../shared/server_request_api";
 import { IModelApi } from "../shared/model_api";
+import { IModelSearchApi } from "../shared/model_search_api";
 import { IShareApi } from "../shared/share_api";
 import { ISlicerApi } from "../shared/slicer_api";
 import { IUserManageSelfApi, type User } from "../shared/user_api";
@@ -95,6 +97,26 @@ describe("initTauriOnlineAccountApi", () => {
     expect(url).toBe(
       `${hostUrl}/api/v1/blobs/abc/download?user_hash=server-user-hash&user_id=42`,
     );
+  });
+
+  it("looks up linked pages in the server's library, not the local one", async () => {
+    const { request } = await init();
+    request.mockResolvedValue(["https://site.example/1"]);
+    mocks.invoke.mockClear();
+    const searchApi = getContainer().require<IModelSearchApi>(IModelSearchApi);
+
+    await expect(
+      searchApi.getLinkedPages(["https://site.example/1"]),
+    ).resolves.toEqual(["https://site.example/1"]);
+
+    expect(request.mock.calls).toEqual([
+      [
+        "/model_search/linked",
+        HttpMethod.POST,
+        { urls: ["https://site.example/1"] },
+      ],
+    ]);
+    expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
   it("changes the online user's password, not the local user's", async () => {

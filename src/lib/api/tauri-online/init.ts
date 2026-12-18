@@ -11,6 +11,8 @@ import { IServerRequestApi } from "../shared/server_request_api";
 import { getSidebarState, ISidebarStateApi } from "../shared/sidebar_state_api";
 import { ISlicerApi } from "../shared/slicer_api";
 import { ITauriImportApi } from "../shared/tauri_import_api";
+import { IModelSearchApi } from "../shared/model_search_api";
+import { OnlineModelSearchApi } from "./model_search";
 import { IThreemfApi } from "../shared/threemf_api";
 import { IUserApi, IUserManageSelfApi, type User } from "../shared/user_api";
 import { WebBlobApi } from "../web/blob";
@@ -70,6 +72,10 @@ export async function initTauriOnlineAccountApi(
   container.addSingleton(ILocalApi, localApi);
   container.addSingleton(ISlicerApi, slicerApi);
   container.addSingleton(ITauriImportApi, tauriImportApi);
+  container.addSingleton(
+    IModelSearchApi,
+    new OnlineModelSearchApi(tauriImportApi, requestApi),
+  );
   container.addSingleton(IShareApi, shareApi);
 
   // Last, like in initTauriLocalApis: a held link's handler may need any api above.
