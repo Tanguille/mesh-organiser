@@ -103,6 +103,6 @@ jobs:
       # installs no extra target for Windows (only macOS installs explicit
       # targets), so tauri build uses the windows-latest host default:
       # x86_64-pc-windows-msvc. Checking that catches Unix-only dependencies
-      # (such as rustix) without a platform guard.
+      # without a platform guard.
       - name: Check service on Windows
         run: cargo check --locked -p service --target x86_64-pc-windows-msvc

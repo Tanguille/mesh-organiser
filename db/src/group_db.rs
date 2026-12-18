@@ -2,12 +2,7 @@ use std::collections::HashSet;
 
 use indexmap::IndexMap;
 use itertools::Itertools;
-use sqlx::{QueryBuilder, Row, SqliteConnection};
-
-pub use crate::group_sync::{
-    AssignmentBatchResult, AssignmentChange, GroupLifecycleChange, GroupPrecondition, KeepResource,
-    apply_assignment_batch, apply_group_sync_batch,
-};
+use sqlx::{QueryBuilder, Row};
 
 use crate::{
     DbError, GROUPS, MAX_PAGE_SIZE, PaginatedResponse,
@@ -297,46 +292,6 @@ pub async fn get_groups(
     })
 }
 
-type ModelAssignmentRow = (i64, Option<i64>, String, String, Option<String>);
-
-async fn ensure_unambiguous_move(
-    db: &mut SqliteConnection,
-    user: &User,
-    model: &str,
-    source: Option<&str>,
-    target: Option<&str>,
-) -> Result<(), DbError> {
-    let model_count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM models WHERE model_user_id = ? AND model_unique_global_id = ?",
-    )
-    .bind(user.id)
-    .bind(model)
-    .fetch_one(&mut *db)
-    .await?;
-    if model_count != 1 {
-        return Err(DbError::Protocol(
-            "Invalid or ambiguous model sync identity".into(),
-        ));
-    }
-    for global in source.into_iter().chain(target) {
-        let count: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM models_group WHERE group_user_id = ? AND group_unique_global_id = ?",
-        )
-        .bind(user.id)
-        .bind(global)
-        .fetch_one(&mut *db)
-        .await?;
-        if global.is_empty() || count != 1 {
-            return Err(DbError::Protocol(
-                "Invalid or ambiguous group sync identity".into(),
-            ));
-        }
-    }
-
-    Ok(())
-}
-
-#[allow(clippy::too_many_lines)]
 pub async fn set_group_id_on_models(
     db: &DbContext,
     user: &User,
@@ -345,21 +300,20 @@ pub async fn set_group_id_on_models(
     update_timestamp: Option<&str>,
 ) -> Result<(), DbError> {
     let mut transaction = db.begin_with("BEGIN IMMEDIATE").await?;
-    let mut select = QueryBuilder::new(
-        "SELECT m.model_id, m.model_group_id, m.model_unique_global_id, m.model_incarnation, g.group_unique_global_id FROM models m LEFT JOIN models_group g ON g.group_id = m.model_group_id AND g.group_user_id = m.model_user_id WHERE m.model_user_id = ",
-    );
+    let mut select =
+        QueryBuilder::new("SELECT model_id, model_group_id FROM models WHERE model_user_id = ");
     select.push_bind(user.id);
-    select.push(" AND m.model_deleted IS NULL AND m.model_id IN ");
+    select.push(" AND model_deleted IS NULL AND model_id IN ");
     push_in(&mut select, &model_ids);
-    let models: Vec<ModelAssignmentRow> =
+    let models: Vec<(i64, Option<i64>)> =
         select.build_query_as().fetch_all(&mut *transaction).await?;
     let mut touched_group_ids: Vec<i64> = models
         .iter()
-        .filter_map(|(_, group, _, _, _)| *group)
+        .filter_map(|&(_, group)| group)
         .unique()
         .collect();
 
-    let target_global = if let Some(group_id) = group_id {
+    if let Some(group_id) = group_id {
         crate::ensure_owned(&mut *transaction, &GROUPS, &[group_id], user).await?;
         let active: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM models_group WHERE group_id = ? AND group_user_id = ? AND group_deleted_at IS NULL)",
@@ -372,71 +326,11 @@ pub async fn set_group_id_on_models(
             return Err(DbError::RowNotFound);
         }
         touched_group_ids.push(group_id);
-        Some(sqlx::query_scalar::<_, String>("SELECT group_unique_global_id FROM models_group WHERE group_id = ? AND group_user_id = ?")
-            .bind(group_id).bind(user.id).fetch_one(&mut *transaction).await?)
-    } else {
-        None
-    };
-
-    let timestamp = timestamp_or_now(update_timestamp);
-    for (model_id, old_id, model, incarnation, old_global) in &models {
-        if old_id.is_some() != old_global.is_some() || model.is_empty() || incarnation.is_empty() {
-            return Err(DbError::Protocol(
-                "Invalid model or group sync identity".into(),
-            ));
-        }
-        if crate::causal_group_lifecycle::try_move(&mut transaction, user, *model_id, group_id)
-            .await?
-        {
-            continue;
-        }
-        if crate::causal_model_move::try_move(
-            &mut transaction,
-            user,
-            *model_id,
-            group_id,
-            &timestamp,
-        )
-        .await?
-        {
-            continue;
-        }
-        if *old_id == group_id {
-            continue;
-        }
-        ensure_unambiguous_move(
-            &mut transaction,
-            user,
-            model,
-            old_global.as_deref(),
-            target_global.as_deref(),
-        )
-        .await?;
-        let event = crate::group_history::record_membership(
-            &mut transaction,
-            user,
-            model,
-            incarnation,
-            &crate::group_history::MembershipAction::Move {
-                from_group_global_id: old_global.clone(),
-                to_group_global_id: target_global.clone(),
-            },
-        )
-        .await?;
-        if let Some(target) = &target_global {
-            crate::group_history::record_group_member_added(
-                &mut transaction,
-                user,
-                target,
-                model,
-                incarnation,
-                &event,
-            )
-            .await?;
-        }
     }
 
-    let model_ids: Vec<i64> = models.iter().map(|(id, _, _, _, _)| *id).collect();
+    let timestamp = timestamp_or_now(update_timestamp);
+
+    let model_ids: Vec<i64> = models.iter().map(|&(id, _)| id).collect();
     let mut query_builder = QueryBuilder::new("UPDATE models SET model_group_id = ");
     query_builder.push_bind(group_id);
     query_builder.push(" WHERE model_id IN ");
@@ -477,34 +371,17 @@ pub async fn add_empty_group(
     let now = time_now();
     let last_modified = update_timestamp.unwrap_or(&now).to_string();
     let unique_global_id = random_hex_32();
-    let birth_id = random_hex_32();
-    let mut transaction = db.begin_with("BEGIN IMMEDIATE").await?;
 
     let result = sqlx::query(
-        "INSERT INTO models_group (group_name, group_created, group_user_id, group_last_modified, group_unique_global_id, group_birth_id) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO models_group (group_name, group_created, group_user_id, group_last_modified, group_unique_global_id) VALUES (?, ?, ?, ?, ?)",
     )
     .bind(group_name)
     .bind(&now)
     .bind(user.id)
     .bind(&last_modified)
     .bind(&unique_global_id)
-    .bind(&birth_id)
-    .execute(&mut *transaction)
+    .execute(db)
     .await?;
-    crate::causal_envelope::record_local_creation(
-        &mut transaction,
-        user,
-        crate::causal_envelope::Entity {
-            kind: crate::causal_envelope::EntityKind::Group,
-            global_id: unique_global_id.clone(),
-            birth_id: Some(birth_id),
-        },
-        crate::causal_envelope::Action::GroupCreated {
-            name: group_name.to_owned(),
-        },
-    )
-    .await?;
-    transaction.commit().await?;
 
     Ok(ModelGroupMeta {
         id: result.last_insert_rowid(),
@@ -526,69 +403,23 @@ pub async fn edit_group(
     global_id: Option<&str>,
 ) -> Result<(), DbError> {
     crate::util::validate_global_id(global_id)?;
-    let timestamp = timestamp_or_now(update_timestamp);
     let mut transaction = db.begin_with("BEGIN IMMEDIATE").await?;
-    let existing: Option<(String, String, Option<String>)> = sqlx::query_as(
-        "SELECT group_name, group_unique_global_id, group_birth_id FROM models_group WHERE group_id = ? AND group_user_id = ? AND group_deleted_at IS NULL",
-    )
-    .bind(group_id)
-    .bind(user.id)
-    .fetch_optional(&mut *transaction)
-    .await?;
-    let Some((old_name, old_global_id, birth_id)) = existing else {
-        return Err(DbError::RowNotFound);
-    };
-
-    let target_global_id = global_id.unwrap_or(&old_global_id);
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM models_group WHERE group_user_id = ? AND group_unique_global_id = ? AND group_id != ?")
-        .bind(user.id).bind(target_global_id).bind(group_id).fetch_one(&mut *transaction).await?;
-    if target_global_id.is_empty() || count != 0 {
-        return Err(DbError::Protocol(
-            "Invalid or ambiguous group sync identity".into(),
-        ));
-    }
-    if target_global_id != old_global_id {
-        let conflicting_birth: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM entity_births WHERE user_id = ? AND entity_kind = 'group' AND global_id = ? AND birth_id IS NOT ?)")
-            .bind(user.id).bind(target_global_id).bind(&birth_id).fetch_one(&mut *transaction).await?;
-        let history_exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM group_causal_events WHERE user_id = ? AND group_global_id IN (?, ?))")
-            .bind(user.id).bind(&old_global_id).bind(target_global_id).fetch_one(&mut *transaction).await?;
-        if conflicting_birth || history_exists {
+    if let Some(global_id) = global_id {
+        // Only for a group the user can edit; the UPDATE below reports any other as not found.
+        let duplicate: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM models_group WHERE group_user_id = ?1 AND group_unique_global_id = ?2 AND group_id != ?3) AND EXISTS(SELECT 1 FROM models_group WHERE group_id = ?3 AND group_user_id = ?1 AND group_deleted_at IS NULL)")
+            .bind(user.id).bind(global_id).bind(group_id).fetch_one(&mut *transaction).await?;
+        if duplicate {
             return Err(DbError::Protocol(
-                "Cannot change a group identity with causal history".into(),
+                "Another group already has this global id".into(),
             ));
         }
-    }
-
-    if crate::causal_group_lifecycle::try_edit(
-        &mut transaction,
-        user,
-        group_id,
-        group_name,
-        &timestamp,
-        target_global_id != old_global_id,
-    )
-    .await?
-    {
-        return transaction.commit().await;
-    }
-    if crate::causal_group_rename::try_edit(
-        &mut transaction,
-        user,
-        group_id,
-        group_name,
-        &timestamp,
-        target_global_id != old_global_id,
-    )
-    .await?
-    {
-        return transaction.commit().await;
     }
 
     let result = sqlx::query(
         "UPDATE models_group SET group_name = ?, group_last_modified = ?, group_unique_global_id = COALESCE(?, group_unique_global_id) WHERE group_id = ? AND group_user_id = ? AND group_deleted_at IS NULL",
     )
     .bind(group_name)
-    .bind(timestamp)
+    .bind(timestamp_or_now(update_timestamp))
     .bind(global_id)
     .bind(group_id)
     .bind(user.id)
@@ -597,16 +428,6 @@ pub async fn edit_group(
 
     if result.rows_affected() == 0 {
         return Err(DbError::RowNotFound);
-    }
-    if old_name != group_name {
-        // Rekeying does not establish ancestry; sync must resolve it before enabling causal replication.
-        crate::group_history::record_rename(
-            &mut transaction,
-            user,
-            global_id.unwrap_or(&old_global_id),
-            group_name,
-        )
-        .await?;
     }
 
     transaction.commit().await
@@ -631,44 +452,14 @@ pub async fn delete_group(db: &DbContext, user: &User, group_id: i64) -> Result<
     .bind(&global_id)
     .fetch_one(&mut *transaction)
     .await?;
-    let invalid_members: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM models m WHERE m.model_user_id = ? AND m.model_group_id = ? AND (m.model_unique_global_id = '' OR m.model_incarnation = '' OR (SELECT COUNT(*) FROM models other WHERE other.model_user_id = m.model_user_id AND other.model_unique_global_id = m.model_unique_global_id) != 1))")
-        .bind(user.id).bind(group_id).fetch_one(&mut *transaction).await?;
-    if global_id.is_empty() || count != 1 || invalid_members {
+    // A restore refuses a group whose global id is shared, so one in the trash could never come
+    // back.
+    if global_id.is_empty() || count != 1 {
         return Err(DbError::Protocol(
-            "Invalid or ambiguous sync identity".into(),
+            "This group's global id is empty or shared with another group".into(),
         ));
     }
-    if crate::causal_group_lifecycle::try_delete(&mut transaction, user, group_id).await? {
-        return transaction.commit().await;
-    }
-    crate::causal_model_move::pause_group_members(&mut transaction, user, group_id).await?;
     let operation_id = random_hex_32();
-    let deletion_event = crate::group_history::record_lifecycle(
-        &mut transaction,
-        user,
-        &global_id,
-        &operation_id,
-        true,
-        None,
-    )
-    .await?;
-    let members: Vec<(String, String)> = sqlx::query_as(
-        "SELECT model_unique_global_id, model_incarnation FROM models WHERE model_group_id = ? AND model_user_id = ?",
-    ).bind(group_id).bind(user.id).fetch_all(&mut *transaction).await?;
-    for (model, incarnation) in members {
-        crate::group_history::record_membership(
-            &mut transaction,
-            user,
-            &model,
-            &incarnation,
-            &crate::group_history::MembershipAction::Detach {
-                group_global_id: global_id.clone(),
-                deletion_operation_id: operation_id.clone(),
-                deletion_event: deletion_event.clone(),
-            },
-        )
-        .await?;
-    }
     sqlx::query("DELETE FROM group_recovery_members WHERE group_id = ?")
         .bind(group_id)
         .execute(&mut *transaction)
@@ -698,17 +489,13 @@ pub async fn delete_group(db: &DbContext, user: &User, group_id: i64) -> Result<
     .bind(user.id)
     .execute(&mut *transaction)
     .await?;
-    sqlx::query("INSERT INTO group_deletion_records (user_id, group_global_id, operation_id, deleted_at, group_revision, group_birth_id) SELECT ?, ?, ?, ?, group_revision, group_birth_id FROM models_group WHERE group_id = ? AND group_user_id = ?")
+    sqlx::query("INSERT INTO group_deletion_records (user_id, group_global_id, operation_id, deleted_at) VALUES (?, ?, ?, ?)")
         .bind(user.id)
         .bind(global_id)
-        .bind(&operation_id)
+        .bind(operation_id)
         .bind(deleted_at)
-        .bind(group_id)
-        .bind(user.id)
         .execute(&mut *transaction)
         .await?;
-    sqlx::query("UPDATE group_sync_heads SET last_deletion_operation_id = ? WHERE user_id = ? AND group_global_id = (SELECT group_unique_global_id FROM models_group WHERE group_id = ? AND group_user_id = ?)")
-        .bind(operation_id).bind(user.id).bind(group_id).bind(user.id).execute(&mut *transaction).await?;
     transaction.commit().await?;
 
     Ok(())
@@ -739,131 +526,6 @@ type GroupRestoreRow = (
     Option<String>,
 );
 
-#[derive(serde::Serialize)]
-pub struct GroupSyncSnapshot {
-    pub groups: Vec<GroupSyncGroup>,
-    pub assignments: Vec<GroupSyncAssignment>,
-    pub deletions: Vec<GroupSyncDeletion>,
-    pub heads: Vec<GroupSyncHead>,
-}
-
-#[derive(serde::Serialize, sqlx::FromRow)]
-pub struct GroupSyncHead {
-    pub group_global_id: String,
-    pub generation: i64,
-    pub head: i64,
-    pub state: String,
-    pub last_deletion_operation_id: Option<String>,
-}
-
-#[derive(serde::Serialize, sqlx::FromRow)]
-pub struct GroupSyncGroup {
-    pub global_id: String,
-    pub birth_id: Option<String>,
-    pub name: String,
-    pub revision: i64,
-    pub deleted_at: Option<String>,
-    pub resource_global_id: Option<String>,
-    #[serde(skip)]
-    invalid_resource: bool,
-}
-
-#[derive(serde::Serialize, sqlx::FromRow)]
-pub struct GroupSyncAssignment {
-    pub model_global_id: String,
-    pub model_birth_id: Option<String>,
-    pub incarnation: String,
-    pub group_global_id: Option<String>,
-    pub revision: i64,
-    pub lifecycle_revision: i64,
-    pub deleted_at: Option<String>,
-    #[serde(skip)]
-    invalid_group: bool,
-}
-
-#[derive(serde::Serialize, sqlx::FromRow)]
-pub struct GroupSyncDeletion {
-    pub group_global_id: String,
-    pub operation_id: String,
-    pub deleted_at: String,
-    pub restored_at: Option<String>,
-    pub revision: i64,
-    pub group_birth_id: Option<String>,
-}
-
-pub async fn get_group_sync_snapshot(
-    db: &DbContext,
-    user: &User,
-) -> Result<GroupSyncSnapshot, DbError> {
-    let mut transaction = db.begin().await?;
-    let snapshot = get_group_sync_snapshot_in(&mut transaction, user).await?;
-    transaction.commit().await?;
-    Ok(snapshot)
-}
-
-pub(crate) async fn get_group_sync_snapshot_in(
-    db: &mut SqliteConnection,
-    user: &User,
-) -> Result<GroupSyncSnapshot, DbError> {
-    let groups: Vec<GroupSyncGroup> = sqlx::query_as(
-        "SELECT g.group_unique_global_id AS global_id, g.group_birth_id AS birth_id, g.group_name AS name, g.group_revision AS revision, g.group_deleted_at AS deleted_at, r.resource_unique_global_id AS resource_global_id, (g.group_resource_id IS NOT NULL AND r.resource_id IS NULL) AS invalid_resource FROM models_group g LEFT JOIN resources r ON r.resource_id = g.group_resource_id AND r.resource_user_id = g.group_user_id WHERE g.group_user_id = ? ORDER BY g.group_id",
-    )
-    .bind(user.id)
-    .fetch_all(&mut *db)
-    .await?;
-    let assignments: Vec<GroupSyncAssignment> = sqlx::query_as(
-        "SELECT m.model_unique_global_id AS model_global_id, m.model_birth_id AS model_birth_id, m.model_incarnation AS incarnation, g.group_unique_global_id AS group_global_id, m.model_assignment_revision AS revision, m.model_lifecycle_revision AS lifecycle_revision, m.model_deleted AS deleted_at, (m.model_group_id IS NOT NULL AND g.group_id IS NULL) AS invalid_group FROM models m LEFT JOIN models_group g ON g.group_id = m.model_group_id AND g.group_user_id = m.model_user_id WHERE m.model_user_id = ? ORDER BY m.model_id",
-    )
-    .bind(user.id)
-    .fetch_all(&mut *db)
-    .await?;
-    let deletions: Vec<GroupSyncDeletion> = sqlx::query_as(
-        "SELECT group_global_id, operation_id, deleted_at, restored_at, group_revision AS revision, group_birth_id FROM group_deletion_records WHERE user_id = ? ORDER BY deleted_at, operation_id",
-    )
-    .bind(user.id)
-    .fetch_all(&mut *db)
-    .await?;
-    let heads: Vec<GroupSyncHead> = sqlx::query_as(
-        "SELECT group_global_id, generation, head, state, last_deletion_operation_id FROM group_sync_heads WHERE user_id = ? ORDER BY group_global_id",
-    )
-    .bind(user.id)
-    .fetch_all(&mut *db)
-    .await?;
-
-    let mut group_ids = HashSet::new();
-    let mut model_ids = HashSet::new();
-    let mut incarnations = HashSet::new();
-    if groups.iter().any(|group| {
-        group.invalid_resource
-            || group.global_id.is_empty()
-            || !group_ids.insert(&group.global_id)
-            || group
-                .resource_global_id
-                .as_ref()
-                .is_some_and(String::is_empty)
-    }) || assignments.iter().any(|model| {
-        model.invalid_group
-            || model.model_global_id.is_empty()
-            || model.incarnation.is_empty()
-            || !incarnations.insert(&model.incarnation)
-            || !model_ids.insert(&model.model_global_id)
-    }) || deletions
-        .iter()
-        .any(|record| record.group_global_id.is_empty() || record.operation_id.is_empty())
-    {
-        return Err(DbError::Protocol(
-            "Invalid or ambiguous group sync identity".into(),
-        ));
-    }
-
-    Ok(GroupSyncSnapshot {
-        groups,
-        assignments,
-        deletions,
-        heads,
-    })
-}
-
 pub async fn get_trashed_groups(
     db: &DbContext,
     user: &User,
@@ -878,7 +540,7 @@ pub async fn get_trashed_groups(
     .await
 }
 
-#[allow(clippy::too_many_lines)] // Validate and restore the whole requested batch atomically.
+/// Validates and restores the whole requested batch atomically.
 pub async fn restore_groups(
     db: &DbContext,
     user: &User,
@@ -904,19 +566,6 @@ pub async fn restore_groups(
         else {
             return Err(DbError::RowNotFound);
         };
-        if global_id == group.group_global_id
-            && deleted_at.is_none()
-            && operation_id.is_none()
-            && crate::causal_group_lifecycle::restore_retry(
-                &mut transaction,
-                user,
-                group_id,
-                &group.deletion_operation_id,
-            )
-            .await?
-        {
-            continue;
-        }
         if global_id != group.group_global_id
             || operation_id.as_deref() != Some(&group.deletion_operation_id)
             || record_id.as_deref() != Some(&group.deletion_operation_id)
@@ -936,49 +585,6 @@ pub async fn restore_groups(
         }
         if !within_retention || restored_at.is_some() {
             return Err(DbError::RowNotFound);
-        }
-        if crate::causal_group_lifecycle::try_restore(
-            &mut transaction,
-            user,
-            group_id,
-            &group.deletion_operation_id,
-        )
-        .await?
-        {
-            continue;
-        }
-        let deletion_event = crate::group_history::find_deletion_event(
-            &mut transaction,
-            user,
-            &global_id,
-            &group.deletion_operation_id,
-        )
-        .await?;
-        crate::group_history::record_lifecycle(
-            &mut transaction,
-            user,
-            &global_id,
-            &group.deletion_operation_id,
-            false,
-            deletion_event.as_ref(),
-        )
-        .await?;
-        let members: Vec<(String, String)> = sqlx::query_as(
-            "SELECT model_unique_global_id, model_incarnation FROM models WHERE model_user_id = ? AND model_group_id IS NULL AND model_id IN (SELECT model_id FROM group_recovery_members WHERE group_id = ?)",
-        ).bind(user.id).bind(group_id).fetch_all(&mut *transaction).await?;
-        for (model, incarnation) in members {
-            crate::group_history::record_membership(
-                &mut transaction,
-                user,
-                &model,
-                &incarnation,
-                &crate::group_history::MembershipAction::Restore {
-                    group_global_id: global_id.clone(),
-                    deletion_operation_id: group.deletion_operation_id.clone(),
-                    deletion_event: deletion_event.clone(),
-                },
-            )
-            .await?;
         }
         sqlx::query("UPDATE models SET model_group_id = ? WHERE model_user_id = ? AND model_group_id IS NULL AND model_id IN (SELECT model_id FROM group_recovery_members WHERE group_id = ?)")
             .bind(group_id)
@@ -1010,7 +616,14 @@ pub async fn restore_groups(
 }
 
 pub async fn purge_trashed_groups(db: &DbContext, retention_days: u32) -> Result<u64, DbError> {
-    crate::causal_group_lifecycle::purge_expired(db, retention_days).await
+    let result = sqlx::query(
+        "DELETE FROM models_group WHERE group_deleted_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-' || ? || ' days')",
+    )
+    .bind(retention_days)
+    .execute(db)
+    .await?;
+
+    Ok(result.rows_affected())
 }
 
 pub async fn get_group_count(

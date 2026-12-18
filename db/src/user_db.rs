@@ -7,24 +7,6 @@ use crate::{
     random_hex_32,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, sqlx::FromRow)]
-pub struct SyncIdentity {
-    pub instance_id: String,
-    pub account_id: String,
-}
-
-pub async fn get_sync_identity(
-    db: &DbContext,
-    user_id: i64,
-) -> Result<Option<SyncIdentity>, DbError> {
-    sqlx::query_as(
-        "SELECT sync_instance.instance_id, sync_accounts.account_id FROM sync_instance JOIN sync_accounts ON sync_accounts.user_id = ? WHERE sync_instance.singleton = 1",
-    )
-    .bind(user_id)
-    .fetch_optional(db)
-    .await
-}
-
 #[derive(sqlx::FromRow)]
 #[allow(clippy::struct_field_names)]
 struct UserDbQuery {
@@ -225,7 +207,6 @@ pub async fn set_user_sync_token(
 }
 
 pub async fn clear_user_sync(db: &DbContext, user_id: i64) -> Result<(), DbError> {
-    let mut transaction = db.begin().await?;
     let bits = i64::from(UserPermissions::OnlineAccount.bits() ^ u32::MAX);
 
     sqlx::query!(
@@ -233,18 +214,8 @@ pub async fn clear_user_sync(db: &DbContext, user_id: i64) -> Result<(), DbError
         bits,
         user_id
     )
-    .execute(&mut *transaction)
+    .execute(db)
     .await?;
-
-    sqlx::query("DELETE FROM sync_transport_local_authorities WHERE user_id=?")
-        .bind(user_id)
-        .execute(&mut *transaction)
-        .await?;
-    sqlx::query("DELETE FROM causal_account_writers WHERE user_id=?")
-        .bind(user_id)
-        .execute(&mut *transaction)
-        .await?;
-    transaction.commit().await?;
 
     Ok(())
 }

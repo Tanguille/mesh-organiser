@@ -71,7 +71,7 @@ The app knows 4 layers of organisation:
 - Use **Move to group** in the model details or context menu, or drag selected models onto a group. Drag them onto a label to add that label; labels do not change group membership.
 - Press F2 to rename a selected model or group. Open a group with Enter or a double-click.
 - Empty groups are kept as destinations. Deleted groups can be restored from Trash; their models are kept and ungrouped.
-- Sync is temporarily unavailable while safe group deletion and conflict handling are being implemented.
+- Desktop sync is currently unavailable. It stays off until it can handle deleted groups and conflicting edits safely.
 
 ## Credits
 

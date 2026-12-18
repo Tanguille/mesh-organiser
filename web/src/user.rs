@@ -9,7 +9,7 @@ use serde::Deserialize;
 use db::{db_context::DbContext, model::user::User, user_db};
 
 #[derive(Clone)]
-pub struct AuthUser(User, String, #[cfg(test)] String);
+pub struct AuthUser(User, String);
 
 impl AuthUser {
     fn new(user: User, account_id: &str) -> Self {
@@ -18,12 +18,8 @@ impl AuthUser {
             account_id,
             user.sync_url.as_deref().unwrap_or_default()
         );
-        Self(
-            user,
-            session_hash,
-            #[cfg(test)]
-            account_id.to_owned(),
-        )
+
+        Self(user, session_hash)
     }
 }
 
@@ -141,37 +137,6 @@ pub type AuthSession = axum_login::AuthSession<Backend>;
 /// the route layers stay in place as defense in depth).
 /// Credentials are stripped from the handler-facing user.
 pub struct CurrentUser(pub User);
-
-/// The account identity is captured by authentication and pins the sync read to that account.
-#[cfg(test)]
-pub struct CurrentSyncUser(pub User, pub String);
-
-#[cfg(test)]
-impl<S> FromRequestParts<S> for CurrentSyncUser
-where
-    S: Send + Sync,
-{
-    type Rejection = (StatusCode, &'static str);
-
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let auth_session = AuthSession::from_request_parts(parts, state).await?;
-        auth_session
-            .user()
-            .await
-            .map(|user| {
-                Self(
-                    User {
-                        password_hash: String::new(),
-                        sync_token: None,
-                        sync_url: None,
-                        ..user.0
-                    },
-                    user.2,
-                )
-            })
-            .ok_or((StatusCode::UNAUTHORIZED, "Not logged in"))
-    }
-}
 
 impl<S> FromRequestParts<S> for CurrentUser
 where
