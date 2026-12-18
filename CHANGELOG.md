@@ -1,5 +1,67 @@
 # Changelog
 
+## [5.3.0](https://github.com/Tanguille/mesh-organiser/compare/v5.2.5...v5.3.0) (2026-12-18)
+
+
+### Features
+
+* **web:** make the web UI installable as a phone app ([#828](https://github.com/Tanguille/mesh-organiser/issues/828)) ([2f856a2](https://github.com/Tanguille/mesh-organiser/commit/2f856a249e7aee263bc5cc6dc47802cf86234142))
+
+
+### Bug Fixes
+
+* **docker:** install root certificates in the runtime image ([#825](https://github.com/Tanguille/mesh-organiser/issues/825)) ([1b3b861](https://github.com/Tanguille/mesh-organiser/commit/1b3b8613849cfb415629ec232db9487eaf3106d7))
+* **web:** allow non-Secure session cookie for plain-HTTP deployments ([#722](https://github.com/Tanguille/mesh-organiser/issues/722)) ([ec3061e](https://github.com/Tanguille/mesh-organiser/commit/ec3061eea3d64d850584800150de7e5e22e344eb))
+
+
+### Dependencies
+
+* **cargo:** Update Rust crate chrono (0.4.45 ➔ 0.4.46) ([#793](https://github.com/Tanguille/mesh-organiser/issues/793)) ([6729b6f](https://github.com/Tanguille/mesh-organiser/commit/6729b6f8120c839074bafd9183c4f712a2976307))
+* **cargo:** Update Rust crate hyper (1.13.0 ➔ 1.13.1) ([#774](https://github.com/Tanguille/mesh-organiser/issues/774)) ([d412cc5](https://github.com/Tanguille/mesh-organiser/commit/d412cc5633b80c3dd14a8d8479b387d2ea3cb8ac))
+* **cargo:** Update Rust crate hyper-util (0.1.21 ➔ 0.1.22) ([#788](https://github.com/Tanguille/mesh-organiser/issues/788)) ([bdc6ecb](https://github.com/Tanguille/mesh-organiser/commit/bdc6ecb657460c2793ce39326b9e987a4bf11078))
+* **cargo:** Update Rust crate indexmap (2.14.2 ➔ 2.15.0) ([#794](https://github.com/Tanguille/mesh-organiser/issues/794)) ([f130885](https://github.com/Tanguille/mesh-organiser/commit/f1308855ef329598d9ca1d88f39316a1cbc3b7ac))
+* **cargo:** Update Rust crate itertools (0.15.0 ➔ 0.16.0) ([#800](https://github.com/Tanguille/mesh-organiser/issues/800)) ([9d16634](https://github.com/Tanguille/mesh-organiser/commit/9d1663434b952b631478ed1c5b1388b13246bd0d))
+* **cargo:** Update Rust crate libsqlite3-sys (0.40.0 ➔ 0.41.0) ([#786](https://github.com/Tanguille/mesh-organiser/issues/786)) ([1f57301](https://github.com/Tanguille/mesh-organiser/commit/1f573017f48e59c6fdc433a36ae64be1d1dd9d5d))
+* **cargo:** Update Rust crate libsqlite3-sys (0.40.0 ➔ 0.41.0) ([#802](https://github.com/Tanguille/mesh-organiser/issues/802)) ([294bef3](https://github.com/Tanguille/mesh-organiser/commit/294bef31d4c9092f387719b13651d3582ba33b98))
+* **cargo:** Update Rust crate rand (0.10.4 ➔ 0.10.5) ([#785](https://github.com/Tanguille/mesh-organiser/issues/785)) ([1b3d4dd](https://github.com/Tanguille/mesh-organiser/commit/1b3d4dd59b88bbabb8d69369e7a9f68c1f193030))
+* **cargo:** Update Rust crate rcgen (0.14.11 ➔ 0.14.12) ([#773](https://github.com/Tanguille/mesh-organiser/issues/773)) ([4c93e5e](https://github.com/Tanguille/mesh-organiser/commit/4c93e5e0456798eed8ec6398dcd86e64370532b7))
+* **cargo:** Update Rust crate rmcp (3.12.1 ➔ 3.13.0) ([#781](https://github.com/Tanguille/mesh-organiser/issues/781)) ([8d4fa90](https://github.com/Tanguille/mesh-organiser/commit/8d4fa90640269e0304fed22b320f462855baa626))
+* **cargo:** Update Rust crate rmcp (3.13.0 ➔ 3.15.0) ([#805](https://github.com/Tanguille/mesh-organiser/issues/805)) ([975ea1e](https://github.com/Tanguille/mesh-organiser/commit/975ea1e9f43c2fd337d979a064026061e374dd8b))
+* **cargo:** Update Rust crate rmcp (3.15.0 ➔ 3.16.0) ([#826](https://github.com/Tanguille/mesh-organiser/issues/826)) ([c6f5352](https://github.com/Tanguille/mesh-organiser/commit/c6f535292113a86746c83214c6c50d1e1740805f))
+* **cargo:** Update Rust crate serde (1.0.229 ➔ 1.0.230) ([#822](https://github.com/Tanguille/mesh-organiser/issues/822)) ([edea2ed](https://github.com/Tanguille/mesh-organiser/commit/edea2ed63bc9bb38bea35a93f71b97462e5ae12b))
+* **cargo:** Update Rust crate sha2 (0.11.2 ➔ 0.11.3) ([#823](https://github.com/Tanguille/mesh-organiser/issues/823)) ([174be9e](https://github.com/Tanguille/mesh-organiser/commit/174be9e65109fcb24ac66ad7f79e85d351e1a53c))
+* **cargo:** Update Rust crate tokio (1.54.1 ➔ 1.54.2) ([#797](https://github.com/Tanguille/mesh-organiser/issues/797)) ([3a7671f](https://github.com/Tanguille/mesh-organiser/commit/3a7671fdf0b40566ea1a2fcae42a50ba69a1d272))
+* **cargo:** Update Rust crate tracing-subscriber (0.3.23 ➔ 0.3.24) ([#815](https://github.com/Tanguille/mesh-organiser/issues/815)) ([5261e70](https://github.com/Tanguille/mesh-organiser/commit/5261e703efb182a00972a0309f6fa2e1ee6e5e9d))
+* **cargo:** Update Rust crate zip (9.9.0 ➔ 9.10.0) ([#831](https://github.com/Tanguille/mesh-organiser/issues/831)) ([3e1a6fe](https://github.com/Tanguille/mesh-organiser/commit/3e1a6fef4478fcf220888923fe86ac3049d8995c))
+* **npm:** Update dependency @lucide/svelte (1.88.0 ➔ 1.90.0) ([#778](https://github.com/Tanguille/mesh-organiser/issues/778)) ([35f7579](https://github.com/Tanguille/mesh-organiser/commit/35f757952370c02137678473cd202308c96d2c58))
+* **npm:** Update dependency @lucide/svelte (1.90.0 ➔ 1.91.0) ([#798](https://github.com/Tanguille/mesh-organiser/issues/798)) ([1cffdf7](https://github.com/Tanguille/mesh-organiser/commit/1cffdf7a22233d5073d80e875a410bfbceaec365))
+* **npm:** Update dependency @lucide/svelte (1.91.0 ➔ 1.93.0) ([#816](https://github.com/Tanguille/mesh-organiser/issues/816)) ([dd43f1b](https://github.com/Tanguille/mesh-organiser/commit/dd43f1b8bdd28dad127df730236a4d8b70841080))
+* **npm:** Update dependency @lucide/svelte (1.93.0 ➔ 1.94.0) ([#832](https://github.com/Tanguille/mesh-organiser/issues/832)) ([8dba962](https://github.com/Tanguille/mesh-organiser/commit/8dba9622551d614604d7cf29f803b709fca6bab5))
+* **npm:** Update dependency @sveltejs/kit (3.5.0 ➔ 3.5.1) ([#776](https://github.com/Tanguille/mesh-organiser/issues/776)) ([ddbc454](https://github.com/Tanguille/mesh-organiser/commit/ddbc454ee62cb707171598db3ddeccb3fa55c32a))
+* **npm:** Update dependency @sveltejs/kit (3.5.1 ➔ 3.5.2) ([#782](https://github.com/Tanguille/mesh-organiser/issues/782)) ([6f62de5](https://github.com/Tanguille/mesh-organiser/commit/6f62de5a1738fd81b240d56efab95bc80d0d5292))
+* **npm:** Update dependency @sveltejs/kit (3.5.2 ➔ 3.5.3) ([#812](https://github.com/Tanguille/mesh-organiser/issues/812)) ([7bae4a1](https://github.com/Tanguille/mesh-organiser/commit/7bae4a15c4a5999aa9bfcdbe67816e630a40dbb7))
+* **npm:** Update dependency @threlte/extras (9.23.1 ➔ 9.23.2) ([#790](https://github.com/Tanguille/mesh-organiser/issues/790)) ([60262e5](https://github.com/Tanguille/mesh-organiser/commit/60262e5a0cc75c1c4759709cb01a117c66243031))
+* **npm:** Update dependency @threlte/extras (9.23.2 ➔ 9.25.1) ([#808](https://github.com/Tanguille/mesh-organiser/issues/808)) ([996b38c](https://github.com/Tanguille/mesh-organiser/commit/996b38cddd161f1193ca445aba43d4cb28a7c669))
+* **npm:** Update dependency bits-ui (2.24.0 ➔ 2.24.1) ([#795](https://github.com/Tanguille/mesh-organiser/issues/795)) ([9e7610c](https://github.com/Tanguille/mesh-organiser/commit/9e7610c298df940a79972aa95c3a86c4530401d0))
+* **npm:** Update dependency jsdom (31.0.1 ➔ 31.1.0) ([#792](https://github.com/Tanguille/mesh-organiser/issues/792)) ([73ae1c5](https://github.com/Tanguille/mesh-organiser/commit/73ae1c5d39a137e1485830dca2dda9fb0fa92192))
+* **npm:** Update dependency jsdom (31.1.0 ➔ 31.3.0) ([#807](https://github.com/Tanguille/mesh-organiser/issues/807)) ([91215f9](https://github.com/Tanguille/mesh-organiser/commit/91215f97d20c9f06f1ccda2cbcc84053ff25b28f))
+* **npm:** Update dependency oxfmt (0.81.0 ➔ 0.82.0) ([#771](https://github.com/Tanguille/mesh-organiser/issues/771)) ([5501d62](https://github.com/Tanguille/mesh-organiser/commit/5501d62dab4273179ecab8e5e763cf6e9b433162))
+* **npm:** Update dependency oxfmt (0.82.0 ➔ 0.83.0) ([#810](https://github.com/Tanguille/mesh-organiser/issues/810)) ([0a34967](https://github.com/Tanguille/mesh-organiser/commit/0a349671d1ef27cbf645ae153b84ef6df7fbc05f))
+* **npm:** Update dependency oxlint (1.96.0 ➔ 1.97.0) ([#772](https://github.com/Tanguille/mesh-organiser/issues/772)) ([84db938](https://github.com/Tanguille/mesh-organiser/commit/84db938e0b7f4da843fdb0585cc0b06bbf178e62))
+* **npm:** Update dependency oxlint (1.97.0 ➔ 1.98.0) ([#811](https://github.com/Tanguille/mesh-organiser/issues/811)) ([6ec4635](https://github.com/Tanguille/mesh-organiser/commit/6ec4635610e4040d56b4e89434cd013dd345d702))
+* **npm:** Update dependency qs (6.17.1 ➔ 6.17.2) ([#791](https://github.com/Tanguille/mesh-organiser/issues/791)) ([cf9304a](https://github.com/Tanguille/mesh-organiser/commit/cf9304a36cce6df42a0fee60240438c9b4ba0511))
+* **npm:** Update dependency svelte (5.60.2 ➔ 5.61.1) ([#804](https://github.com/Tanguille/mesh-organiser/issues/804)) ([acc86be](https://github.com/Tanguille/mesh-organiser/commit/acc86be8b7eca794826c355c84f73de632620581))
+* **npm:** Update dependency svelte-check (4.7.9 ➔ 4.8.0) ([#796](https://github.com/Tanguille/mesh-organiser/issues/796)) ([eaeea4e](https://github.com/Tanguille/mesh-organiser/commit/eaeea4e77797e3b2f289430a9642b114d5c56d4a))
+* **npm:** Update dependency svelte-check (4.8.0 ➔ 4.8.1) ([#818](https://github.com/Tanguille/mesh-organiser/issues/818)) ([47d7818](https://github.com/Tanguille/mesh-organiser/commit/47d781864d95f742cd5f6d63e8307eabf238a9b8))
+* **npm:** Update dependency tw-animate-css (1.4.0 ➔ 1.5.0) ([#817](https://github.com/Tanguille/mesh-organiser/issues/817)) ([9fa1ad9](https://github.com/Tanguille/mesh-organiser/commit/9fa1ad94051a9d689156e7b12f45dae520a80a30))
+* **npm:** Update dependency vite (8.4.1 ➔ 8.4.2) ([#779](https://github.com/Tanguille/mesh-organiser/issues/779)) ([0af5034](https://github.com/Tanguille/mesh-organiser/commit/0af5034233fa91c4cedebc6d096a7cd376da9ada))
+* **npm:** Update dependency vite (8.4.2 ➔ 8.4.3) ([#809](https://github.com/Tanguille/mesh-organiser/issues/809)) ([ca2af20](https://github.com/Tanguille/mesh-organiser/commit/ca2af206d9d35eeadf4c9acd96e7a6b68006ef02))
+* **npm:** Update dependency vite (8.4.3 ➔ 8.4.4) ([#819](https://github.com/Tanguille/mesh-organiser/issues/819)) ([09cdb0d](https://github.com/Tanguille/mesh-organiser/commit/09cdb0d97f5a999a6124c93e5509b3ad8a2f9c9a))
+* **npm:** Update pnpm (12.26.0 ➔ 12.29.0) ([#777](https://github.com/Tanguille/mesh-organiser/issues/777)) ([65a9e42](https://github.com/Tanguille/mesh-organiser/commit/65a9e4218883c37ba8d26ce8e621632ff198dd08))
+* **npm:** Update pnpm (12.29.0 ➔ 12.30.1) ([#834](https://github.com/Tanguille/mesh-organiser/issues/834)) ([0d189da](https://github.com/Tanguille/mesh-organiser/commit/0d189da9266e195537448142127dfb90a4adedac))
+* **tauri:** Update dependency @tauri-apps/cli (2.13.0 ➔ 2.13.1) ([#803](https://github.com/Tanguille/mesh-organiser/issues/803)) ([98f2072](https://github.com/Tanguille/mesh-organiser/commit/98f2072a1967c9a4db4180b241ef75a3795e7482))
+* **tauri:** Update tauri ([#801](https://github.com/Tanguille/mesh-organiser/issues/801)) ([72f5600](https://github.com/Tanguille/mesh-organiser/commit/72f560033882aa71e9c76a66f7b876b51e889f45))
+
 ## [5.2.5](https://github.com/Tanguille/mesh-organiser/compare/v5.2.4...v5.2.5) (2026-12-08)
 
 
