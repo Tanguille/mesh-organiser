@@ -452,9 +452,11 @@ pub async fn delete_group(db: &DbContext, user: &User, group_id: i64) -> Result<
     .bind(&global_id)
     .fetch_one(&mut *transaction)
     .await?;
+    // A restore refuses a group whose global id is shared, so one in the trash could never come
+    // back.
     if global_id.is_empty() || count != 1 {
         return Err(DbError::Protocol(
-            "Invalid or ambiguous sync identity".into(),
+            "This group's global id is empty or shared with another group".into(),
         ));
     }
     let operation_id = random_hex_32();
