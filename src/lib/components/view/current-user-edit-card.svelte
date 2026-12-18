@@ -217,9 +217,9 @@
 
         <Input id="password2" type="password" bind:value={password2} />
 
-        <AsyncButton class="mt-2" onclick={changePassword}
-          >Change password</AsyncButton
-        >
+        <AsyncButton class="mt-2" onclick={changePassword}>
+          Change password
+        </AsyncButton>
       </div>
 
       {#if userTokenApi}
@@ -227,13 +227,15 @@
         <Button
           class="w-full"
           variant="destructive"
-          onclick={resetDesktopInstances}>Reset linked desktop instances</Button
+          onclick={resetDesktopInstances}
         >
+          Reset linked desktop instances
+        </Button>
       {/if}
     {:else if currentUser.syncToken}
-      <Button class="w-full" variant="destructive" onclick={clearSyncState}
-        >Clear sync state</Button
-      >
+      <Button class="w-full" variant="destructive" onclick={clearSyncState}>
+        Clear sync state
+      </Button>
     {/if}
 
     <Separator class="my-2" />

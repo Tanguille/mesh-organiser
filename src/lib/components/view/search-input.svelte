@@ -42,7 +42,9 @@
       size="icon"
       class="absolute top-0 right-0"
       aria-label="Clear search"
-      onclick={clearSearch}><X /></Button
+      onclick={clearSearch}
     >
+      <X />
+    </Button>
   {/if}
 </div>

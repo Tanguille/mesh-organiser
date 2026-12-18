@@ -111,10 +111,11 @@
       <Button
         class="expanded-text-parent @container w-full px-0"
         onclick={onSyncClick}
-        ><RefreshCw /><span class="expanded-text @max-[50px]:hidden!"
-          >Sync now</span
-        ></Button
       >
+        <RefreshCw /><span class="expanded-text @max-[50px]:hidden!">
+          Sync now
+        </span>
+      </Button>
     {/if}
   </Card.Header>
   {#if progress}

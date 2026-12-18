@@ -26,9 +26,9 @@
     <Select.Group>
       <Select.GroupHeading>Model display</Select.GroupHeading>
       {#each SizeOptionModelsAsList as entry (entry)}
-        <Select.Item value={entry} label={entry.replaceAll("_", " ")}
-          >{entry.replaceAll("_", " ")}</Select.Item
-        >
+        <Select.Item value={entry} label={entry.replaceAll("_", " ")}>
+          {entry.replaceAll("_", " ")}
+        </Select.Item>
       {/each}
     </Select.Group>
   </Select.Content>

@@ -159,8 +159,10 @@
             class="w-9"
             variant="ghost"
             aria-label="Edit group"
-            onclick={() => (editMode = true)}><Edit /></Button
+            onclick={() => (editMode = true)}
           >
+            <Edit />
+          </Button>
         {/if}
       </div>
     </CardHeader>
@@ -183,9 +185,9 @@
       withFallback={true}
     />
     {#if resourceFolderApi}
-      <Button class="grow" disabled={!resource} onclick={openResourceInFolder}
-        ><NotebookText /> Open project</Button
-      >
+      <Button class="grow" disabled={!resource} onclick={openResourceInFolder}>
+        <NotebookText /> Open project
+      </Button>
     {/if}
   </div>
 {/snippet}
@@ -242,13 +244,13 @@
             }
           />
           {#if resource}
-            <Button class="h-full" onclick={openResourceInFolder}
-              ><NotebookText /> Open project</Button
-            >
+            <Button class="h-full" onclick={openResourceInFolder}>
+              <NotebookText /> Open project
+            </Button>
           {:else if resourceFolderApi}
-            <Button class="h-full" onclick={onNewResource}
-              ><NotebookPen /> Create project</Button
-            >
+            <Button class="h-full" onclick={onNewResource}>
+              <NotebookPen /> Create project
+            </Button>
           {/if}
         </div>
       </div>

@@ -51,22 +51,24 @@
 {#if slicerApi && sidebarApi}
   <AsyncButton
     class={componentProps.class?.toString() ?? ""}
-    onclick={onOpenInSlicer}><Slice /> Open in slicer</AsyncButton
+    onclick={onOpenInSlicer}
   >
+    <Slice /> Open in slicer
+  </AsyncButton>
 {:else if slicerApi}
   <DropdownMenu.Root>
     <DropdownMenu.Trigger>
       {#snippet child({ props: triggerProps })}
-        <Button {...triggerProps} class={componentProps.class}
-          ><Slice /> Open in slicer</Button
-        >
+        <Button {...triggerProps} class={componentProps.class}>
+          <Slice /> Open in slicer
+        </Button>
       {/snippet}
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="start">
       {#each slicers as slicer (slicer.slicer)}
-        <DropdownMenu.Item onclick={() => onOpenInSpecificSlicer(slicer)}
-          >Open in {slicer.slicer}</DropdownMenu.Item
-        >
+        <DropdownMenu.Item onclick={() => onOpenInSpecificSlicer(slicer)}>
+          Open in {slicer.slicer}
+        </DropdownMenu.Item>
       {/each}
     </DropdownMenu.Content>
   </DropdownMenu.Root>

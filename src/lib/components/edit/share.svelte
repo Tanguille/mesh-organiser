@@ -113,8 +113,10 @@
           href={link}
           rel="external"
           target="_blank"
-          class={buttonVariants({ variant: "default" })}>Open</a
+          class={buttonVariants({ variant: "default" })}
         >
+          Open
+        </a>
       </div>
     </div>
   </CardContent>

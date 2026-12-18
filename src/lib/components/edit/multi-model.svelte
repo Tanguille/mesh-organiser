@@ -187,8 +187,9 @@
 {:else}
   <Card class={props.class}>
     <CardHeader class="flex h-15 flex-row gap-2 space-y-0">
-      <CardTitle class="my-auto h-fit">{countWriter("model", models)}</CardTitle
-      >
+      <CardTitle class="my-auto h-fit">
+        {countWriter("model", models)}
+      </CardTitle>
       <div class="grow"></div>
       {#if shareApi}
         <Button
@@ -244,15 +245,16 @@
         <div class="flex flex-col gap-4">
           <Label>Set/Unset group</Label>
           <div class="grid grid-cols-2 gap-4">
-            <Button onclick={onNewGroup} class="grow"
-              ><Group /> New group</Button
-            >
+            <Button onclick={onNewGroup} class="grow">
+              <Group /> New group
+            </Button>
             <Button
               onclick={onRemoveGroup}
               class="grow"
               disabled={allModelGroups.length <= 0}
-              ><Ungroup /> Remove from group</Button
             >
+              <Ungroup /> Remove from group
+            </Button>
           </div>
           <GroupSelect {models} onModelsMoved={props.onModelsMoved} />
         </div>

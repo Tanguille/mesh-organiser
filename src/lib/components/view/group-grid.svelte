@@ -432,11 +432,11 @@
           class="flex flex-wrap justify-between gap-2 px-5 text-xs text-muted-foreground"
         >
           <span aria-live="polite">{selected.length} selected</span>
-          <span
-            >Ctrl/⌘+A select loaded · {configurationMeta.applicationReadOnly
+          <span>
+            Ctrl/⌘+A select loaded · {configurationMeta.applicationReadOnly
               ? ""
-              : "F2 rename · "}Enter open</span
-          >
+              : "F2 rename · "}Enter open
+          </span>
         </div>
       {/if}
       {#if effectiveSplitSetting === "no_split"}
@@ -466,13 +466,13 @@
         <EmptyState>
           {#if searchText || hasFileTypeFilter}
             No matching groups
-            <button type="button" class="ml-2 underline" onclick={clearFilters}
-              >Clear filters</button
-            >
+            <button type="button" class="ml-2 underline" onclick={clearFilters}>
+              Clear filters
+            </button>
           {:else}
-            No groups found. <a href={resolve("/import")} class="underline"
-              >Import models</a
-            >
+            No groups found. <a href={resolve("/import")} class="underline">
+              Import models
+            </a>
           {/if}
         </EmptyState>
       {/if}
@@ -498,8 +498,10 @@
         {#if effectiveSplitSetting === "no_split"}
           <a
             class={buttonVariants({ variant: "default" })}
-            href={resolve("/group/" + selected[0].meta.id)}>View models</a
+            href={resolve("/group/" + selected[0].meta.id)}
           >
+            View models
+          </a>
         {/if}
         {#if selected[0].models.length >= 2}
           {@render SelectedModelsEditor()}

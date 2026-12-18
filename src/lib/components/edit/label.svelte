@@ -86,10 +86,10 @@
 
 <Card class={props.class}>
   <CardHeader class="relative">
-    <CardTitle class="mr-10"
-      >{!thisLabelOnly && tracked_label.children.length > 0 ? "Grouped" : ""} Label
-      '{tracked_label.meta.name}'</CardTitle
-    >
+    <CardTitle class="mr-10">
+      {!thisLabelOnly && tracked_label.children.length > 0 ? "Grouped" : ""} Label
+      '{tracked_label.meta.name}'
+    </CardTitle>
     <div class="absolute top-5 right-0 mr-8 flex gap-5">
       <EditListPopover
         title="Edit keywords"
@@ -97,9 +97,9 @@
         bind:value={keywords}
         onEdit={updateKeywords}
       >
-        <Button size="sm"
-          >Keywords {keywords.length > 0 ? `(${keywords.length})` : ""}</Button
-        >
+        <Button size="sm">
+          Keywords {keywords.length > 0 ? `(${keywords.length})` : ""}
+        </Button>
       </EditListPopover>
       <CardActionMenu
         label="Delete label"

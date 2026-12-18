@@ -46,9 +46,9 @@
       {/if}
     </div>
     {#if props.group.models.length >= 2}
-      <Badge class="absolute right-2 bottom-2"
-        >{props.group.models.length}</Badge
-      >
+      <Badge class="absolute right-2 bottom-2">
+        {props.group.models.length}
+      </Badge>
     {/if}
 
     <div class="absolute bottom-2 left-2 flex flex-col gap-2">

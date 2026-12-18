@@ -311,13 +311,13 @@
         <EmptyState>
           {#if searchText || hasFileTypeFilter}
             No matching models
-            <button type="button" class="ml-2 underline" onclick={clearFilters}
-              >Clear filters</button
-            >
+            <button type="button" class="ml-2 underline" onclick={clearFilters}>
+              Clear filters
+            </button>
           {:else}
-            No models found. <a href={resolve("/import")} class="underline"
-              >Import models</a
-            >
+            No models found. <a href={resolve("/import")} class="underline">
+              Import models
+            </a>
           {/if}
         </EmptyState>
       {/if}

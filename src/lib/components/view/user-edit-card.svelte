@@ -172,9 +172,9 @@
             {@render iconTrigger(KeyRound)}
             <Popover.Content class="flex w-80 flex-col gap-10">
               <h1 class="text-center font-bold">Reset password</h1>
-              <Button variant="destructive" onclick={() => resetPassword(user)}
-                >Reset password for '{user.username}'</Button
-              >
+              <Button variant="destructive" onclick={() => resetPassword(user)}>
+                Reset password for '{user.username}'
+              </Button>
             </Popover.Content>
           </Popover.Root>
         {/if}
@@ -209,9 +209,9 @@
           {@render iconTrigger(Trash)}
           <Popover.Content class="flex w-80 flex-col gap-10">
             <h1 class="text-center font-bold">Are you sure?</h1>
-            <Button variant="destructive" onclick={() => deleteUser(user)}
-              >Delete account '{user.username}'</Button
-            >
+            <Button variant="destructive" onclick={() => deleteUser(user)}>
+              Delete account '{user.username}'
+            </Button>
           </Popover.Content>
         </Popover.Root>
       </div>

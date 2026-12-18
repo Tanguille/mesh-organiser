@@ -103,8 +103,9 @@
                 <CircleUser size="24" class="color-primary" />
               </div>
               <div class="grid flex-1 text-left text-sm leading-tight">
-                <span class="truncate font-medium">{currentUser!.username}</span
-                >
+                <span class="truncate font-medium">
+                  {currentUser!.username}
+                </span>
                 {#if !isDesktop || !currentUser!.email.endsWith("noemail.com")}
                   <span class="truncate text-xs">{currentUser!.email}</span>
                 {:else if currentUser!.permissions.onlineAccount}
@@ -131,11 +132,11 @@
             </DropdownMenu.Group>
           {:else if switchUserApi}
             <DropdownMenu.Separator />
-            <DropdownMenu.Label class="font-normal"
-              >No other users available. {currentUser!.permissions.admin
+            <DropdownMenu.Label class="font-normal">
+              No other users available. {currentUser!.permissions.admin
                 ? "See settings to create new users"
-                : ""}</DropdownMenu.Label
-            >
+                : ""}
+            </DropdownMenu.Label>
           {/if}
           {#if currentUserEditApi || logoutApi || userTokenApi}
             <DropdownMenu.Separator />
@@ -174,11 +175,9 @@
             <DropdownMenu.Separator />
             <DropdownMenu.Group>
               <DropdownMenu.GroupHeading>Disk Usage</DropdownMenu.GroupHeading>
-              <DropdownMenu.Label class="font-normal"
-                >Used: {toReadableSize(
-                  diskUsage.size_uncompressed,
-                )}</DropdownMenu.Label
-              >
+              <DropdownMenu.Label class="font-normal">
+                Used: {toReadableSize(diskUsage.size_uncompressed)}
+              </DropdownMenu.Label>
             </DropdownMenu.Group>
           {/if}
         </DropdownMenu.Content>

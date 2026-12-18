@@ -37,8 +37,8 @@
       <Select.Item value="" label="None">None</Select.Item>
       <Select.GroupHeading>Active projects</Select.GroupHeading>
       {#each availableResources as resource (resource.id)}
-        <Select.Item value={resource.id.toString()} label={resource.name}
-          ><NotebookText size="18" class="mr-3" />
+        <Select.Item value={resource.id.toString()} label={resource.name}>
+          <NotebookText size="18" class="mr-3" />
           {resource.name}
         </Select.Item>
       {/each}

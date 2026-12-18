@@ -33,8 +33,9 @@
         class={buttonVariants({ variant: "default" })}
         target="_blank"
         href="https://github.com/tanguille/mesh-organiser?tab=readme-ov-file#install"
-        ><Link /> Download app</a
       >
+        <Link /> Download app
+      </a>
     </CardContent>
   </Card>
 {/if}
