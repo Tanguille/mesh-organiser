@@ -361,8 +361,9 @@ pub async fn add_model(
     let timestamp = update_timestamp.unwrap_or(&now);
     let hex = random_hex_32();
     let mut transaction = db.begin_with("BEGIN IMMEDIATE").await?;
-    // Ids of deleted models are never reused, so a stale selection in an open client cannot hit a
-    // model added later.
+    // The next id comes from the highwater that the `model_monotonic_id` trigger advances on every
+    // insert, not from the largest id present: a deleted model's id is never handed out again, so
+    // a stale selection in an open client cannot hit a model added later.
     let highwater: i64 =
         sqlx::query_scalar("SELECT highwater FROM object_id_highwater WHERE object_kind = 'model'")
             .fetch_one(&mut *transaction)
@@ -412,7 +413,9 @@ pub async fn edit_model(
         let duplicate: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM models WHERE model_user_id = ?1 AND model_unique_global_id = ?2 AND model_id != ?3) AND EXISTS(SELECT 1 FROM models WHERE model_id = ?3 AND model_user_id = ?1 AND model_unique_global_id != ?2)")
             .bind(user.id).bind(target).bind(id).fetch_one(&mut *transaction).await?;
         if duplicate {
-            return Err(DbError::Protocol("Ambiguous model sync identity".into()));
+            return Err(DbError::Protocol(
+                "Another model already has this global id".into(),
+            ));
         }
     }
     sqlx::query!(

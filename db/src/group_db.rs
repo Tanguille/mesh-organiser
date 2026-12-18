@@ -410,7 +410,7 @@ pub async fn edit_group(
             .bind(user.id).bind(global_id).bind(group_id).fetch_one(&mut *transaction).await?;
         if duplicate {
             return Err(DbError::Protocol(
-                "Invalid or ambiguous group sync identity".into(),
+                "Another group already has this global id".into(),
             ));
         }
     }
