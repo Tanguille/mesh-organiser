@@ -1,7 +1,7 @@
 //! Linking an identity provider's subject to an account. A wrong link is an account takeover, so
 //! every refusal also checks that no link was stored.
 
-use db::{db_context::DbContext, user_db};
+use db::{db_context::DbContext, random_hex_32, user_db};
 
 mod common;
 
@@ -11,7 +11,7 @@ const OTHER_ISSUER: &str = "https://other-identity.example.test";
 const LOCAL_ADMINISTRATOR_ID: i64 = 1;
 
 async fn add_account(db: &DbContext, email: &str) -> i64 {
-    user_db::add_user(db, "account", email, "password")
+    user_db::add_user(db, "account", email, &random_hex_32())
         .await
         .unwrap()
 }
