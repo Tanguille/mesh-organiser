@@ -158,9 +158,9 @@
   {#if importState.status == ImportStatus.Finished}
     <div class="flex w-full flex-col gap-1">
       <div class="mt-4 flex flex-row justify-center gap-5">
-        <Button onclick={resetImportState}
-          ><Undo2 /> Import another model</Button
-        >
+        <Button onclick={resetImportState}>
+          <Undo2 /> Import another model
+        </Button>
         <div class="my-auto">
           Imported {countWriter(
             "group",
@@ -214,14 +214,17 @@
                 class="grow"
                 onclick={() =>
                   withDialog(() => tauriImportApi?.openFilesForImporting())}
-                disabled={dialog_open}><File /> Import File</Button
+                disabled={dialog_open}
               >
+                <File /> Import File
+              </Button>
               <Button
                 class="grow"
                 onclick={() =>
                   withDialog(() => tauriImportApi?.openFolderForImporting())}
                 disabled={dialog_open}
-                ><Folder /> Import Folder
+              >
+                <Folder /> Import Folder
               </Button>
             </div>
 
@@ -254,8 +257,10 @@
             <Button
               class="grow"
               onclick={handleWebImport}
-              disabled={dialog_open}><File /> Import Files</Button
+              disabled={dialog_open}
             >
+              <File /> Import Files
+            </Button>
           </CardContent>
         </Card>
       {/if}
@@ -264,10 +269,10 @@
         <Card>
           <CardHeader>
             <CardTitle>Open model website</CardTitle>
-            <CardDescription
-              >Browse external repositories in a new window.{#if isDesktop}<br
-                />Downloads are redirected to this application.{/if}</CardDescription
-            >
+            <CardDescription>
+              Browse external repositories in a new window.{#if isDesktop}<br
+                />Downloads are redirected to this application.{/if}
+            </CardDescription>
           </CardHeader>
           <CardContent class="grid grid-cols-2 gap-4">
             {#each model_sites as site (site.url)}

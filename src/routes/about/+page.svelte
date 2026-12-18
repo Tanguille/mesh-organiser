@@ -27,8 +27,10 @@
     Originally developed by Sims. Forked by <a
       class="text-primary hover:underline"
       href="https://github.com/tanguille/"
-      target="_blank">Tanguille</a
+      target="_blank"
     >
+      Tanguille
+    </a>
   </p>
   <div class="h-10"></div>
   <h1 class="font-bold">Code/Repositories</h1>

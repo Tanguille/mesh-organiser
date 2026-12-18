@@ -138,9 +138,9 @@
         class="grow"
         bind:value={configuration.thumbnail_color}
       />
-      <Button onclick={() => (configuration.thumbnail_color = "#EEEEEE")}
-        >Default</Button
-      >
+      <Button onclick={() => (configuration.thumbnail_color = "#EEEEEE")}>
+        Default
+      </Button>
     </div>
   </div>
 {/snippet}
@@ -153,9 +153,9 @@
     | "max_size_model_3mf_preview",
 )}
   <div class="flex flex-col gap-3">
-    <Label
-      >Max filesize where {fileTypeName} models are automatically loaded (in MB)</Label
-    >
+    <Label>
+      Max filesize where {fileTypeName} models are automatically loaded (in MB)
+    </Label>
 
     <CheckboxWithLabel
       label="Do not automatically load {fileTypeName} models"
@@ -192,21 +192,21 @@
       {#snippet thumbnailGeneration()}
         {#if thumbnail_regen_button_enabled && thumbnailApi}
           <div class="mb-4 grid grid-cols-2 gap-4">
-            <Button onclick={() => replaceAllThumbnails(true)}
-              >Regenerate all thumbnails</Button
-            >
+            <Button onclick={() => replaceAllThumbnails(true)}>
+              Regenerate all thumbnails
+            </Button>
             <Button onclick={() => replaceAllThumbnails(false)}>
               Generate missing thumbnails
             </Button>
           </div>
         {:else if thumbnailApi}
-          <Label class="mx-auto p-2"
-            >Progress: {(
+          <Label class="mx-auto p-2">
+            Progress: {(
               (importState.finished_thumbnails_count /
                 importState.model_count) *
               100
-            ).toFixed(1)}%</Label
-          >
+            ).toFixed(1)}%
+          </Label>
         {/if}
 
         <CheckboxWithLabel
@@ -346,9 +346,9 @@
               bind:value={configuration.data_path}
             />
             <Button onclick={openDataDir}>Browse</Button>
-            <Button onclick={() => (configuration.data_path = app_data_dir)}
-              >Default</Button
-            >
+            <Button onclick={() => (configuration.data_path = app_data_dir)}>
+              Default
+            </Button>
           </div>
           <div>
             Note: Data path is not updated until the application is restarted.
@@ -427,8 +427,9 @@
           />
 
           <div class="flex flex-col space-y-1.5">
-            <Label for="trash_retention_days">Days to keep deleted models</Label
-            >
+            <Label for="trash_retention_days">
+              Days to keep deleted models
+            </Label>
             <!-- Only whole days from 1 to 36500 are saved: 0 would purge the whole
             trash at the next startup, and the backend's u32 rejects fractions
             and values past its range. -->
@@ -459,11 +460,11 @@
         <div class="flex flex-col space-y-1.5">
           <Label>Startup page</Label>
           <Select.Root type="single" bind:value={configuration.startup_page}>
-            <Select.Trigger class="w-full"
-              >{configuration.startup_page in startPageOptions
+            <Select.Trigger class="w-full">
+              {configuration.startup_page in startPageOptions
                 ? startPageOptions[configuration.startup_page]
-                : "Default"}</Select.Trigger
-            >
+                : "Default"}
+            </Select.Trigger>
             <Select.Content>
               {#each Object.entries(startPageOptions) as [key, value] (key)}
                 <Select.Item value={key}>{value}</Select.Item>
@@ -522,11 +523,9 @@
             type="single"
             bind:value={configuration.group_split_view}
           >
-            <Select.Trigger class="w-full"
-              >{splitConversions[
-                configuration.group_split_view
-              ]}</Select.Trigger
-            >
+            <Select.Trigger class="w-full">
+              {splitConversions[configuration.group_split_view]}
+            </Select.Trigger>
             <Select.Content>
               {#each Object.entries(splitConversions) as [key, value] (key)}
                 <Select.Item value={key}>{value}</Select.Item>
@@ -543,9 +542,9 @@
               bind:value={configuration.theme}
               onValueChange={(val) => setTheme(val)}
             >
-              <Select.Trigger class="w-full"
-                >{getThemeName(configuration.theme)}</Select.Trigger
-              >
+              <Select.Trigger class="w-full">
+                {getThemeName(configuration.theme)}
+              </Select.Trigger>
               <Select.Content>
                 {#each getAvailableThemes() as theme (theme)}
                   <Select.Item value={theme}>{getThemeName(theme)}</Select.Item>
@@ -568,15 +567,15 @@
                 <span class="sr-only">Toggle theme</span>
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="end">
-                <DropdownMenu.Item onclick={() => setMode("light")}
-                  >Light</DropdownMenu.Item
-                >
-                <DropdownMenu.Item onclick={() => setMode("dark")}
-                  >Dark</DropdownMenu.Item
-                >
-                <DropdownMenu.Item onclick={() => resetMode()}
-                  >System</DropdownMenu.Item
-                >
+                <DropdownMenu.Item onclick={() => setMode("light")}>
+                  Light
+                </DropdownMenu.Item>
+                <DropdownMenu.Item onclick={() => setMode("dark")}>
+                  Dark
+                </DropdownMenu.Item>
+                <DropdownMenu.Item onclick={() => resetMode()}>
+                  System
+                </DropdownMenu.Item>
               </DropdownMenu.Content>
             </DropdownMenu.Root>
           </div>

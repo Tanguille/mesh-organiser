@@ -67,18 +67,18 @@
 
       <div class="flex w-full justify-end gap-4">
         <Button variant="outline" onclick={props.onDismiss}>Dismiss</Button>
-        <Button variant="outline" onclick={() => ignore(props.update.version)}
-          >Ignore this update</Button
-        >
-        <Button variant="destructive" onclick={() => ignore("always")}
-          >Never notify again</Button
-        >
+        <Button variant="outline" onclick={() => ignore(props.update.version)}>
+          Ignore this update
+        </Button>
+        <Button variant="destructive" onclick={() => ignore("always")}>
+          Never notify again
+        </Button>
         {#if automaticUpdatePlatforms.includes(currentPlatform)}
           <AsyncButton onclick={executeUpdate}>Update now</AsyncButton>
         {:else}
-          <Button disabled={true}
-            >Automatic updates unavailable on {currentPlatform}</Button
-          >
+          <Button disabled={true}>
+            Automatic updates unavailable on {currentPlatform}
+          </Button>
         {/if}
       </div>
     </CardContent>

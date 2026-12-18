@@ -80,19 +80,19 @@
     {@render props.children?.()}
   </ContextMenu.Trigger>
   <ContextMenu.Content class="w-64">
-    <ContextMenu.Item inset disabled
-      >Selected {countWriter("model", props.models)}</ContextMenu.Item
-    >
+    <ContextMenu.Item inset disabled>
+      Selected {countWriter("model", props.models)}
+    </ContextMenu.Item>
     {#if props.models.length > 0}
       {#if slicerApi}
-        <ContextMenu.Item inset onclick={onOpenInSlicer}
-          ><Slice class="mr-2 size-5" /> Open in slicer</ContextMenu.Item
-        >
+        <ContextMenu.Item inset onclick={onOpenInSlicer}>
+          <Slice class="mr-2 size-5" /> Open in slicer
+        </ContextMenu.Item>
       {/if}
       {#if localApi}
-        <ContextMenu.Item inset onclick={onOpenInFolder}
-          ><FolderOpen class="mr-2 size-5" /> Open in folder</ContextMenu.Item
-        >
+        <ContextMenu.Item inset onclick={onOpenInFolder}>
+          <FolderOpen class="mr-2 size-5" /> Open in folder
+        </ContextMenu.Item>
       {/if}
       {#if props.onTrash && !configurationMeta.applicationReadOnly}
         <ContextMenu.Item inset onclick={() => props.onTrash?.(props.models)}>
@@ -108,26 +108,27 @@
       {/if}
     {/if}
     {#if group}
-      <ContextMenu.Item inset onclick={onOpenGroup}
-        ><GroupIcon class="mr-2 size-5" />
-        <span class="flex-1 truncate">Open group '{group.name}'</span
-        ></ContextMenu.Item
-      >
+      <ContextMenu.Item inset onclick={onOpenGroup}>
+        <GroupIcon class="mr-2 size-5" />
+        <span class="flex-1 truncate">Open group '{group.name}'</span>
+      </ContextMenu.Item>
     {/if}
     {#if shareApi && props.models.length > 0}
       <ContextMenu.Item
         inset
         onclick={async () => createShare(props.models, shareApi)}
-        ><Share2 class="mr-2 size-5" /> Share selected models</ContextMenu.Item
       >
+        <Share2 class="mr-2 size-5" /> Share selected models
+      </ContextMenu.Item>
     {/if}
     {#if props.models.length === 1 && props.models[0].blob.filetype == FileType.THREEMF && threemfApi}
       <ContextMenu.Item
         inset
         onclick={async () =>
           extractThreemfModels(props.models[0], threemfApi, groupApi)}
-        ><PackageOpen class="mr-2 size-5" /> Extract models from 3MF</ContextMenu.Item
       >
+        <PackageOpen class="mr-2 size-5" /> Extract models from 3MF
+      </ContextMenu.Item>
     {/if}
   </ContextMenu.Content>
 </ContextMenu.Root>

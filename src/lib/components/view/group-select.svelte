@@ -114,8 +114,10 @@
             class="justify-start"
             disabled={moving ||
               props.models.every((model) => model.group?.id === group.id)}
-            onclick={() => move(group)}>{group.name}</Button
+            onclick={() => move(group)}
           >
+            {group.name}
+          </Button>
         {/each}
       </div>
     {/if}

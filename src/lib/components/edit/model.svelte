@@ -244,8 +244,9 @@
       <div class="flex h-9 flex-row gap-2">
         <Badge
           class="my-auto h-fit text-sm {fileTypeToColor(model.blob.filetype)}"
-          >{fileTypeToDisplayName(model.blob.filetype)}</Badge
         >
+          {fileTypeToDisplayName(model.blob.filetype)}
+        </Badge>
 
         <div class="grow"></div>
 
@@ -376,8 +377,10 @@
             variant="ghost"
             class="aspect-square h-full w-9"
             aria-label="Edit model"
-            onclick={() => (editMode = true)}><Edit /></Button
+            onclick={() => (editMode = true)}
           >
+            <Edit />
+          </Button>
         {/if}
       </div>
 
@@ -396,13 +399,13 @@
     <CardContent class="pt-4 text-sm">
       <div class="mb-4 grid grid-cols-2 gap-4">
         {#if localApi}
-          <AsyncButton class="grow" onclick={onOpenInFolder}
-            ><FolderOpen /> Open in folder</AsyncButton
-          >
+          <AsyncButton class="grow" onclick={onOpenInFolder}>
+            <FolderOpen /> Open in folder
+          </AsyncButton>
         {:else if downloadApi}
-          <AsyncButton class="grow" onclick={onDownloadModel}
-            ><Download /> Download model</AsyncButton
-          >
+          <AsyncButton class="grow" onclick={onDownloadModel}>
+            <Download /> Download model
+          </AsyncButton>
         {/if}
         <OpenInSlicerButton
           models={model}
@@ -449,8 +452,9 @@
               <a
                 href={resolve("/group/" + group.id)}
                 class="block overflow-x-hidden text-ellipsis whitespace-nowrap text-primary hover:underline"
-                >{group.name}</a
               >
+                {group.name}
+              </a>
             {:else}
               <div>None</div>
             {/if}

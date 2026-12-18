@@ -19,5 +19,7 @@
   onclick={openLabelPage}
   style={`border-color: ${props.label.color};`}
   class="h-fit {props.allowClick ? 'cursor-pointer' : ''}"
-  variant="outline">{props.label.name}</Badge
+  variant="outline"
 >
+  {props.label.name}
+</Badge>

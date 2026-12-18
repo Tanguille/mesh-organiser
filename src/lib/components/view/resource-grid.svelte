@@ -172,9 +172,9 @@
         class="col-span-2 border-primary"
         placeholder="New placeholder name..."
       />
-      <Button onclick={onNewResource} disabled={newName.length <= 0}
-        >Create project</Button
-      >
+      <Button onclick={onNewResource} disabled={newName.length <= 0}>
+        Create project
+      </Button>
     </div>
   </div>
   <div
@@ -211,8 +211,9 @@
         <a
           href={resolve("/group")}
           class="w-full {buttonVariants({ variant: 'secondary' })}"
-          >Go to the groups menu</a
         >
+          Go to the groups menu
+        </a>
       </div>
     {:else}
       <EmptyState>No project selected</EmptyState>
