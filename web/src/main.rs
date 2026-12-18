@@ -8,6 +8,7 @@ mod app;
 mod controller;
 mod error;
 mod mcp;
+mod oidc;
 mod path_safety;
 mod query_bounds;
 mod session_store;
