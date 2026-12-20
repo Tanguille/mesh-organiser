@@ -394,12 +394,14 @@
   level: number;
   parentId?: number;
 })}
-  {@const labelWithChildren = labelsById.get(label.id)}
+  {const labelWithChildren = $derived(labelsById.get(label.id))}
 
   {#if labelWithChildren}
-    {@const meta = labelWithChildren.meta}
-    {@const href = `/label/${meta.id}${parentId ? `?parentId=${parentId}` : ""}`}
-    {@const onLabelUrl = current_url === `/label/${meta.id}`}
+    {const meta = $derived(labelWithChildren.meta)}
+    {const href = $derived(
+      `/label/${meta.id}${parentId ? `?parentId=${parentId}` : ""}`,
+    )}
+    {const onLabelUrl = $derived(current_url === `/label/${meta.id}`)}
     {#if labelWithChildren.children.length <= 0 || level > 5}
       {@render LabelLink({
         meta,

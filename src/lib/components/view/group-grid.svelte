@@ -606,7 +606,9 @@
       >
         {#if configuration.size_option_groups.includes("List")}
           {#each loadedGroups as group (group.meta.id)}
-            {@const isSelected = selection.selectedSet.has(group.meta.id)}
+            {const isSelected = $derived(
+              selection.selectedSet.has(group.meta.id),
+            )}
             <div class="grid w-full grid-cols-[auto_1fr] items-center gap-2">
               {@render GroupCheckbox(group, "", isSelected)}
               <div
@@ -638,7 +640,9 @@
           {/each}
         {:else}
           {#each loadedGroups as group (group.meta.id)}
-            {@const isSelected = selection.selectedSet.has(group.meta.id)}
+            {const isSelected = $derived(
+              selection.selectedSet.has(group.meta.id),
+            )}
             <div class="group relative">
               <div
                 role="option"
