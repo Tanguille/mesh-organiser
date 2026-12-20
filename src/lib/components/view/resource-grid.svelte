@@ -136,7 +136,7 @@
       onscroll={handleScroll}
     >
       {#each filteredCollection.slice(0, currentFilter.limit) as resource (resource.id)}
-        {@const isSelected = selected?.id === resource.id}
+        {const isSelected = $derived(selected?.id === resource.id)}
         <div
           role="option"
           tabindex="0"

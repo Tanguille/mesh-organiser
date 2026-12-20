@@ -196,7 +196,7 @@
 
     <div class="hide-scrollbar flex flex-col gap-2 overflow-y-auto">
       {#each models as model (model.id)}
-        {@const isSelected = selected.has(model.id)}
+        {const isSelected = $derived(selected.has(model.id))}
         <label class="flex cursor-pointer flex-row items-center gap-2">
           {#if !configurationMeta.applicationReadOnly}<Checkbox
               aria-label="Select {model.name}"
@@ -224,7 +224,7 @@
         </label>
       {/each}
       {#each groups as group (group.id)}
-        {@const isSelected = selectedGroups.has(group.id)}
+        {const isSelected = $derived(selectedGroups.has(group.id))}
         <label class="flex cursor-pointer flex-row items-center gap-2">
           {#if !configurationMeta.applicationReadOnly}<Checkbox
               aria-label="Select group {group.name}"
