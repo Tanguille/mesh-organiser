@@ -18,7 +18,11 @@ use tower_sessions::{
 use db::user_db;
 use service::{AppState, Configuration, export_service};
 
-use crate::{controller::auth_controller, session_store::SqliteStore};
+use crate::{
+    controller::{auth_controller, oidc_controller},
+    oidc::Oidc,
+    session_store::SqliteStore,
+};
 
 // Env var names live in one place so a lookup and the message naming it in an
 // error cannot drift apart.
@@ -32,6 +36,7 @@ const ENV_ALLOW_INSECURE_COOKIES: &str = "ALLOW_INSECURE_COOKIES";
 pub struct App {
     state: AppState,
     session_store: SqliteStore,
+    oidc: Option<Arc<Oidc>>,
 }
 
 pub fn parse_port() -> Result<u16, Box<dyn Error>> {
@@ -240,6 +245,9 @@ impl App {
             })
             .map(PathBuf::from)?;
 
+        // Before touching the database, so a mistake in these variables stops startup cleanly.
+        let oidc = Oidc::from_variables(|name| env::var(name).ok())?.map(Arc::new);
+
         ensure_config_file_exists(&config_path)?;
         let configuration = load_and_prepare_config(&config_path).await?;
 
@@ -271,6 +279,7 @@ impl App {
         Ok(Self {
             state: app_state,
             session_store,
+            oidc,
         })
     }
 
@@ -302,8 +311,8 @@ impl App {
 
         // Opt-in: plain-HTTP access by IP or hostname needs non-Secure cookies, see
         // `build_session_layer`.
-        let session_layer =
-            build_session_layer(session_store, key, !env_flag(ENV_ALLOW_INSECURE_COOKIES));
+        let secure_cookies = !env_flag(ENV_ALLOW_INSECURE_COOKIES);
+        let session_layer = build_session_layer(session_store, key, secure_cookies);
 
         let backend = crate::user::Backend::new(self.state.db.clone());
         let auth_layer = axum_login::AuthManagerLayerBuilder::new(backend, session_layer).build();
@@ -328,6 +337,11 @@ impl App {
             .allow_credentials(true);
 
         let login_router = crate::controller::rate_limited(auth_controller::login_router());
+        let oidc_methods_router = oidc_controller::methods_router(self.oidc.is_some());
+        // Without configuration there are no routes, so they answer 404 below.
+        let oidc_router = self.oidc.map_or_else(Router::new, |oidc| {
+            crate::controller::rate_limited(oidc_controller::router(oidc, secure_cookies))
+        });
         // Opt-in: the endpoint lets an agent edit the library, so it is mounted only when
         // `ENABLE_MCP=true`. Merging an empty router leaves `/mcp` unrouted.
         let mcp_router = if env_flag(ENV_ENABLE_MCP) {
@@ -341,6 +355,8 @@ impl App {
         let app = Router::new()
             .merge(login_router)
             .merge(auth_controller::router())
+            .merge(oidc_methods_router)
+            .merge(oidc_router)
             .merge(crate::controller::blob_controller::router())
             .merge(crate::controller::model_controller::router())
             .merge(crate::controller::group_controller::router())

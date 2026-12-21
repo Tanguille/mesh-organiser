@@ -47,6 +47,8 @@ futures = "0.3.34"
 image = { version = "0.25.10", default-features = false }
 indexmap = "2.15.0"
 itertools = "0.16.0"
+# No default features: its own HTTP client is an older reqwest than ours.
+openidconnect = { version = "4.1.0", default-features = false }
 password-auth = "2.0.0"
 rand = "0.10.5"
 regex = "1.13.2"
