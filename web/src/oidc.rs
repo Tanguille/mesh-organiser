@@ -148,10 +148,10 @@ impl Oidc {
             .map_err(|e| invalid_config(format!("{ENV_ISSUER_URL} must be a valid URL: {e}")))?;
         let redirect_url = RedirectUrl::new(redirect_url)
             .ok()
-            .filter(|url| url.url().path().ends_with(CALLBACK_PATH))
+            .filter(|url| url.url().path() == CALLBACK_PATH)
             .ok_or_else(|| {
                 invalid_config(format!(
-                    "{ENV_REDIRECT_URL} must be a full URL ending in {CALLBACK_PATH}"
+                    "{ENV_REDIRECT_URL} must be a full URL with the path {CALLBACK_PATH}"
                 ))
             })?;
 
@@ -393,13 +393,15 @@ mod tests {
     }
 
     #[test]
-    fn a_redirect_url_that_does_not_end_in_the_callback_path_is_named() {
+    fn a_redirect_url_whose_path_is_not_the_callback_path_is_named() {
         let path = super::CALLBACK_PATH;
         for redirect_url in [
             path.to_owned(),
             "https://mesh.example.test".to_owned(),
             format!("https://mesh.example.test{path}/"),
             format!("https://mesh.example.test{path}/more"),
+            // The callback is served at the root only.
+            format!("https://mesh.example.test/mesh{path}"),
             // Only the path counts.
             format!("https://mesh.example.test/?next={path}"),
             format!("https://mesh.example.test/#{path}"),
