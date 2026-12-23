@@ -54,7 +54,7 @@
     "mode-watcher": "^1.1.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
-    "svelte": "^5.62.0",
+    "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
     "svelte-sonner": "^1.2.3",
     "tailwind-merge": "^3.7.3",
