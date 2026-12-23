@@ -194,9 +194,11 @@
 
 {#snippet EditContent()}
   <div
-    class={props.settingsVertical
-      ? "grid w-full items-center gap-4"
-      : "grid grid-cols-3 gap-4"}
+    class={
+      props.settingsVertical
+        ? "grid w-full items-center gap-4"
+        : "grid grid-cols-3 gap-4"
+    }
   >
     <div class="flex flex-col space-y-1.5">
       <Label for="name">Name</Label>

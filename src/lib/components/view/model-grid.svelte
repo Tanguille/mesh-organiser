@@ -315,9 +315,8 @@
               Clear filters
             </button>
           {:else}
-            No models found. <a href={resolve("/import")} class="underline">
-              Import models
-            </a>
+            No models found.
+            <a href={resolve("/import")} class="underline">Import models</a>
           {/if}
         </EmptyState>
       {/if}

@@ -50,8 +50,9 @@
     </CardHeader>
     <CardContent class="flex flex-col gap-4">
       <p>
-        A new version of Mesh Organiser (v{props.update.currentVersion} -&gt; v{props
-          .update.version}) is available. Do you want to update?
+        A new version of Mesh Organiser (v{props.update.currentVersion} -&gt; v{
+          props.update.version
+        }) is available. Do you want to update?
       </p>
 
       <a

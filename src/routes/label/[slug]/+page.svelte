@@ -27,16 +27,18 @@
     <EditLabel class="mx-4 my-3" {label} onDelete={() => (label = null)} />
     <div class="h-full overflow-hidden">
       <GroupGrid
-        groupStream={new GroupStreamManager(
-          groupApi,
-          defaultGroupFilter({
-            labelIds: (thisLabelOnly
-              ? [label.meta]
-              : label.effectiveLabels
-            ).map((x) => x.id),
-            includeUngroupedModels: true,
-          }),
-        )}
+        groupStream={
+          new GroupStreamManager(
+            groupApi,
+            defaultGroupFilter({
+              labelIds: (thisLabelOnly
+                ? [label.meta]
+                : label.effectiveLabels
+              ).map((x) => x.id),
+              includeUngroupedModels: true,
+            }),
+          )
+        }
       />
     </div>
   </div>

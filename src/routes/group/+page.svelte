@@ -12,10 +12,12 @@
 </script>
 
 <GroupGrid
-  groupStream={new GroupStreamManager(
-    groupApi,
-    defaultGroupFilter({
-      includeUngroupedModels: configuration.show_ungrouped_models_in_groups,
-    }),
-  )}
+  groupStream={
+    new GroupStreamManager(
+      groupApi,
+      defaultGroupFilter({
+        includeUngroupedModels: configuration.show_ungrouped_models_in_groups,
+      }),
+    )
+  }
 />
