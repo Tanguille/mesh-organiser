@@ -53,7 +53,7 @@
     "jsdom": "^31.3.0",
     "mode-watcher": "^1.1.0",
     "oxfmt": "^0.83.0",
-    "oxlint": "^1.98.0",
+    "oxlint": "^1.99.0",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
     "svelte-sonner": "^1.2.3",
