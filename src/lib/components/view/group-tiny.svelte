@@ -35,9 +35,11 @@
         <ModelImg model={props.group.models[0]} class="h-full w-full" />
       {:else}
         <div
-          class={props.group.models.length === 2
-            ? "grid grid-cols-2 gap-1"
-            : "grid grid-flow-col grid-cols-2 grid-rows-2 gap-1"}
+          class={
+            props.group.models.length === 2
+              ? "grid grid-cols-2 gap-1"
+              : "grid grid-flow-col grid-cols-2 grid-rows-2 gap-1"
+          }
         >
           {#each props.group.models.slice(0, 4) as model (model.id)}
             <ModelImg {model} class="h-full w-full" />

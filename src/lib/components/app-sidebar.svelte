@@ -274,9 +274,9 @@
           {#each main_group_entries as entry (entry.url)}
             <Sidebar.MenuItem>
               <Sidebar.MenuButton
-                class={current_url == entry.url
-                  ? "border-l-2 border-secondary"
-                  : ""}
+                class={
+                  current_url == entry.url ? "border-l-2 border-secondary" : ""
+                }
               >
                 {#snippet child({ props })}
                   <a
@@ -438,10 +438,12 @@
       {/snippet}
       <Collapsible.Root
         class="group/collapsible [&[data-state=open]>li>a>svg.chevron:first-child]:rotate-90"
-        open={currentUrlChild != null &&
+        open={
+          currentUrlChild != null &&
           labelWithChildren.effectiveLabels.some(
             (c) => c.id === currentUrlChild.id,
-          )}
+          )
+        }
       >
         {@render LabelLink({
           meta,

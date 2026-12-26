@@ -164,7 +164,9 @@
     <CardTitle>User administration</CardTitle>
   </CardHeader>
   <CardContent class="flex flex-col gap-2">
-    {#each users.filter((x) => x.id > 1 && x.id != currentUser.id) as user (user.id)}
+    {#each
+      users.filter((x) => x.id > 1 && x.id != currentUser.id) as user (user.id)
+    }
       <div class="mr-1 flex flex-row gap-2">
         <p class="grow truncate text-sm capitalize">{user.username}</p>
         {#if !isDesktop}

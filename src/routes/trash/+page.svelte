@@ -154,8 +154,8 @@
   {#if retentionKnown}
     <p class="text-sm text-muted-foreground">
       Items older than {configuration.trash_retention_days}
-      {configuration.trash_retention_days === 1 ? "day" : "days"} are permanently
-      deleted the next time the app starts.
+      {configuration.trash_retention_days === 1 ? "day" : "days"} are
+      permanently deleted the next time the app starts.
     </p>
   {/if}
 {/snippet}
@@ -165,7 +165,8 @@
     {#if modelLoadFailed}<p role="alert">Could not load deleted models.</p>{/if}
     {#if groupLoadFailed}<p role="alert">Could not load deleted groups.</p>{/if}
     <div class="flex flex-row flex-wrap items-center gap-3 px-3">
-      {#if !configurationMeta.applicationReadOnly}<Checkbox
+      {#if !configurationMeta.applicationReadOnly}
+        <Checkbox
           aria-label="Select all"
           disabled={models.length + restorableGroups.length === 0}
           bind:checked={
@@ -175,7 +176,8 @@
                 models.length + restorableGroups.length,
             (checked) => selectAll(checked)
           }
-        />{/if}
+        />
+      {/if}
       <span class="text-sm">
         {selected.size + selectedGroups.size > 0
           ? `${selected.size + selectedGroups.size} selected`
@@ -186,26 +188,30 @@
       <div class="grow">
         {@render retention()}
       </div>
-      {#if !configurationMeta.applicationReadOnly}<Button
+      {#if !configurationMeta.applicationReadOnly}
+        <Button
           disabled={selected.size + selectedGroups.size === 0}
           onclick={restoreSelected}
         >
           <ArchiveRestore /> Restore
-        </Button>{/if}
+        </Button>
+      {/if}
     </div>
 
     <div class="hide-scrollbar flex flex-col gap-2 overflow-y-auto">
       {#each models as model (model.id)}
         {const isSelected = $derived(selected.has(model.id))}
         <label class="flex cursor-pointer flex-row items-center gap-2">
-          {#if !configurationMeta.applicationReadOnly}<Checkbox
+          {#if !configurationMeta.applicationReadOnly}
+            <Checkbox
               aria-label="Select {model.name}"
               bind:checked={
                 () => isSelected,
                 (checked) =>
                   checked ? selected.add(model.id) : selected.delete(model.id)
               }
-            />{/if}
+            />
+          {/if}
           <ModelTinyList
             {model}
             class="h-16 flex-1 {isSelected ? 'border-primary' : ''}"
@@ -226,7 +232,8 @@
       {#each groups as group (group.id)}
         {const isSelected = $derived(selectedGroups.has(group.id))}
         <label class="flex cursor-pointer flex-row items-center gap-2">
-          {#if !configurationMeta.applicationReadOnly}<Checkbox
+          {#if !configurationMeta.applicationReadOnly}
+            <Checkbox
               aria-label="Select group {group.name}"
               disabled={!canRestoreGroup(group)}
               bind:checked={
@@ -236,7 +243,8 @@
                     ? selectedGroups.add(group.id)
                     : selectedGroups.delete(group.id)
               }
-            />{/if}
+            />
+          {/if}
           <div
             class="flex min-h-16 flex-1 items-center gap-3 rounded-lg border p-3 {isSelected
               ? 'border-primary'

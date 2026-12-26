@@ -63,9 +63,9 @@
   <a
     bind:this={ref}
     class={cn(buttonVariants({ variant, size }), className)}
-    href={typeof href === "string" && href.startsWith("/")
-      ? resolve(href)
-      : href}
+    href={
+      typeof href === "string" && href.startsWith("/") ? resolve(href) : href
+    }
     {...restProps}
   >
     {@render children?.()}

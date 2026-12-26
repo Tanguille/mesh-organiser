@@ -16,9 +16,7 @@
     : 'w-[400px] min-w-[400px]'} relative mx-4 my-2 hide-scrollbar flex flex-col gap-4 overflow-y-auto"
 >
   {#if isMobile.current}
-    <Button onclick={props.onClose}>
-      <Undo2 /> Close model preview
-    </Button>
+    <Button onclick={props.onClose}><Undo2 /> Close model preview</Button>
   {/if}
   {@render props.children()}
 </div>

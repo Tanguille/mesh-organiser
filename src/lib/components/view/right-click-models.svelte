@@ -121,11 +121,16 @@
         <Share2 class="mr-2 size-5" /> Share selected models
       </ContextMenu.Item>
     {/if}
-    {#if props.models.length === 1 && props.models[0].blob.filetype == FileType.THREEMF && threemfApi}
+    {#if
+      props.models.length === 1 &&
+      props.models[0].blob.filetype == FileType.THREEMF &&
+      threemfApi
+    }
       <ContextMenu.Item
         inset
         onclick={async () =>
-          extractThreemfModels(props.models[0], threemfApi, groupApi)}
+          extractThreemfModels(props.models[0], threemfApi, groupApi)
+        }
       >
         <PackageOpen class="mr-2 size-5" /> Extract models from 3MF
       </ContextMenu.Item>
