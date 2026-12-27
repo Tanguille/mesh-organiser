@@ -11,8 +11,10 @@
 </script>
 
 <ModelGrid
-  modelStream={new ModelStreamManager(
-    modelApi,
-    defaultModelFilter({ flags: { favorite: true, printed: false } }),
-  )}
+  modelStream={
+    new ModelStreamManager(
+      modelApi,
+      defaultModelFilter({ flags: { favorite: true, printed: false } }),
+    )
+  }
 />

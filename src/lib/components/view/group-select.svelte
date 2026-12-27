@@ -83,9 +83,11 @@
 >
   <Popover.Trigger
     role={props.menuItem ? "menuitem" : undefined}
-    class={props.menuItem
-      ? "relative flex w-full cursor-default items-center rounded-sm py-1.5 pr-2 pl-8 text-left text-sm outline-none hover:bg-accent focus:bg-accent"
-      : buttonVariants({ variant: "default" })}
+    class={
+      props.menuItem
+        ? "relative flex w-full cursor-default items-center rounded-sm py-1.5 pr-2 pl-8 text-left text-sm outline-none hover:bg-accent focus:bg-accent"
+        : buttonVariants({ variant: "default" })
+    }
     disabled={moving}
   >
     Move to group
@@ -112,8 +114,10 @@
           <Button
             variant="ghost"
             class="justify-start"
-            disabled={moving ||
-              props.models.every((model) => model.group?.id === group.id)}
+            disabled={
+              moving ||
+              props.models.every((model) => model.group?.id === group.id)
+            }
             onclick={() => move(group)}
           >
             {group.name}

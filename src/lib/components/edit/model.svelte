@@ -354,7 +354,8 @@
               {#if model.blob.filetype == FileType.THREEMF && threemfApi}
                 <DropdownMenu.Item
                   onclick={async () =>
-                    extractThreemfModels(model, threemfApi, groupApi)}
+                    extractThreemfModels(model, threemfApi, groupApi)
+                  }
                 >
                   <PackageOpen /> Extract models from 3MF
                 </DropdownMenu.Item>

@@ -79,10 +79,8 @@
   <CardHeader class="relative">
     <CardTitle class="break-all">Share: {props.share.shareName}</CardTitle>
     <p class="text-sm">
-      Shared by user {props.share.userName}. Contains {countWriter(
-        "model",
-        props.share.modelIds,
-      )}
+      Shared by user {props.share.userName}. Contains
+      {countWriter("model", props.share.modelIds)}
     </p>
 
     <div class="absolute top-5 right-0 mr-8">

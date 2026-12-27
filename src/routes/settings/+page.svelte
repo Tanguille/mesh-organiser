@@ -201,7 +201,8 @@
           </div>
         {:else if thumbnailApi}
           <Label class="mx-auto p-2">
-            Progress: {(
+            Progress:
+            {(
               (importState.finished_thumbnails_count /
                 importState.model_count) *
               100
@@ -409,7 +410,10 @@
       {/snippet}
     {/if}
 
-    {#if sections.includes(SettingSection.Behaviour) || sections.includes(SettingSection.BehaviourSectionAllPlatforms)}
+    {#if
+      sections.includes(SettingSection.Behaviour) ||
+      sections.includes(SettingSection.BehaviourSectionAllPlatforms)
+    }
       {@render settingsCard("Behaviour", behaviour)}
       {#snippet behaviour()}
         {#if sections.includes(SettingSection.Behaviour)}

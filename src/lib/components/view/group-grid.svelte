@@ -433,9 +433,9 @@
         >
           <span aria-live="polite">{selected.length} selected</span>
           <span>
-            Ctrl/⌘+A select loaded · {configurationMeta.applicationReadOnly
-              ? ""
-              : "F2 rename · "}Enter open
+            Ctrl/⌘+A select loaded ·
+            {configurationMeta.applicationReadOnly ? "" : "F2 rename · "}Enter
+            open
           </span>
         </div>
       {/if}
@@ -470,9 +470,8 @@
               Clear filters
             </button>
           {:else}
-            No groups found. <a href={resolve("/import")} class="underline">
-              Import models
-            </a>
+            No groups found.
+            <a href={resolve("/import")} class="underline">Import models</a>
           {/if}
         </EmptyState>
       {/if}
@@ -626,7 +625,8 @@
                     goto(resolve("/group/" + group.meta.id));
                 }}
                 onmousedown={(e) =>
-                  selection.earlyOnClick(group, e, isSelected)}
+                  selection.earlyOnClick(group, e, isSelected)
+                }
                 class="min-w-0 cursor-pointer"
               >
                 <GroupTinyList
@@ -659,7 +659,8 @@
                     goto(resolve("/group/" + group.meta.id));
                 }}
                 onmousedown={(e) =>
-                  selection.earlyOnClick(group, e, isSelected)}
+                  selection.earlyOnClick(group, e, isSelected)
+                }
                 class="cursor-pointer"
               >
                 <GroupTiny

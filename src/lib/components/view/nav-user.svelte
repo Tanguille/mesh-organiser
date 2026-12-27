@@ -133,7 +133,8 @@
           {:else if switchUserApi}
             <DropdownMenu.Separator />
             <DropdownMenu.Label class="font-normal">
-              No other users available. {currentUser!.permissions.admin
+              No other users available.
+              {currentUser!.permissions.admin
                 ? "See settings to create new users"
                 : ""}
             </DropdownMenu.Label>
@@ -150,7 +151,8 @@
           {#if userTokenApi}
             <DropdownMenu.Item
               onclick={async () =>
-                await userTokenApi.openMeshOrganiserDesktopWithToken()}
+                await userTokenApi.openMeshOrganiserDesktopWithToken()
+              }
             >
               <Link />
               Link account to desktop Mesh Organiser
