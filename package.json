@@ -55,7 +55,7 @@
     "mode-watcher": "^1.1.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
-    "oxlint-tailwindcss": "^1.17.3",
+    "oxlint-tailwindcss": "^1.18.0",
     "oxlint-tsgolint": "^7.0.2009",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
