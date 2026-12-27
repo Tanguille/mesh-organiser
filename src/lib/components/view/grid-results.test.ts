@@ -226,9 +226,8 @@ it.each(["models", "groups"] as const)(
 );
 
 it("does not offer folder or slicer actions when platform APIs are unavailable", async () => {
-  const { models, stream } = setup();
+  const { models } = setup();
   getContainer().addSingleton(ISlicerApi, undefined);
-  void stream;
   render(RightClickModels, {
     models,
     children: createRawSnippet(() => ({ render: () => "<span>Models</span>" })),

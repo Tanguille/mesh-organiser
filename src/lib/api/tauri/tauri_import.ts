@@ -129,7 +129,7 @@ export class TauriImportApi implements ITauriImportApi {
       delete_after_import = false;
     }
 
-    if (!paths || paths.length === 0) {
+    if (paths.length === 0) {
       return defaultImportState();
     }
 
@@ -352,7 +352,7 @@ export class TauriImportApi implements ITauriImportApi {
   async handleDeepLinkDownload(event: DeepLinkEmit): Promise<void> {
     const download = await downloadFile(event.download_url);
     // No await, don't want to block on this
-    this.importRemoteFiles(
+    void this.importRemoteFiles(
       [download.path],
       true,
       event.source_url ?? download.source_uri ?? undefined,
@@ -367,7 +367,7 @@ export class TauriImportApi implements ITauriImportApi {
       await this.focusWindow();
     }
 
-    await toast.promise(this.handleDeepLinkDownload(event), {
+    toast.promise(this.handleDeepLinkDownload(event), {
       loading: `Downloading model ${getFileFromUrl(display_url)}`,
       success: `Downloaded model ${getFileFromUrl(display_url)}`,
       error: `Failed to download model ${getFileFromUrl(display_url)}`,
@@ -423,7 +423,7 @@ export class TauriImportApi implements ITauriImportApi {
   }
 
   async handleOpenInSlicerLink(sha256s: string[]): Promise<void> {
-    await toast.promise(this.openLinkedModelsInSlicer(sha256s), {
+    toast.promise(this.openLinkedModelsInSlicer(sha256s), {
       loading: "Opening models in slicer",
       // 0 means the user declined the confirmation.
       success: (count) =>
@@ -462,7 +462,7 @@ export class TauriImportApi implements ITauriImportApi {
 
     console.log("download finished (download-finished):", event);
     // No await, don't want to block on this
-    this.importRemoteFiles([event.path], true, event.url);
+    void this.importRemoteFiles([event.path], true, event.url);
   }
 
   async handleDragDropEvent(payload?: DragDropPayload): Promise<void> {

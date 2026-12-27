@@ -33,8 +33,8 @@ it("restores only former members that are still ungrouped", async () => {
     expect(mockModels.has(moved.id)).toBe(true);
     expect(modelGroupMap.has(first.id)).toBe(false);
     expect(modelGroupMap.has(moved.id)).toBe(false);
-    expect(api.getTrashedGroups).toBeTypeOf("function");
-    expect(api.restoreGroups).toBeTypeOf("function");
+    expect(api).toHaveProperty("getTrashedGroups");
+    expect(api).toHaveProperty("restoreGroups");
     expect(
       (await api.getTrashedGroups!()).filter((group) => group.id === source.id),
     ).toHaveLength(1);
@@ -163,8 +163,10 @@ it("rejects a deleted destination without hiding or moving any models", async ()
       100,
     );
     expect(
-      groups.flatMap((group) => group.models.map((model) => model.id)).sort(),
-    ).toEqual([grouped.id, ungrouped.id].sort());
+      groups
+        .flatMap((group) => group.models.map((model) => model.id))
+        .sort((a, b) => a - b),
+    ).toEqual([grouped.id, ungrouped.id].sort((a, b) => a - b));
   } finally {
     const deletedDestination = (await api.getTrashedGroups()).find(
       (group) => group.id === destination.id,
