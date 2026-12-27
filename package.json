@@ -19,8 +19,8 @@
     "tauri:build": "tauri build --no-sign --config src-tauri/tauri.release-csp.json",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "lint": "oxlint src/",
-    "lint:fix": "oxlint src/ --fix"
+    "lint": "svelte-kit sync && oxlint src/",
+    "lint:fix": "svelte-kit sync && oxlint src/ --fix"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
