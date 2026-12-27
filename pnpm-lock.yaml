@@ -280,7 +280,7 @@ importers:
         specifier: ^1.18.0
         version: 1.18.0
       oxlint-tsgolint:
-        specifier: ^7.0.2009
+        specifier: ^7.1.2000
         version: 7.1.2000
       svelte:
         specifier: ^5.63.0
