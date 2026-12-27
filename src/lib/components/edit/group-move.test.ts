@@ -126,7 +126,7 @@ it("keeps the existing group when a move fails", async () => {
   await fireEvent.click(screen.getByRole("button", { name: /move to group/i }));
   await fireEvent.click(await screen.findByText("Destination"));
   await waitFor(() => expect(move).toHaveBeenCalled());
-  expect(part.group?.id).toBe(8);
+  expect(part.group.id).toBe(8);
 });
 
 it("does not offer group changes in read-only mode", () => {

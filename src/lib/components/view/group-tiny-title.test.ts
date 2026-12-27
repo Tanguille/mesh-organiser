@@ -22,7 +22,7 @@ it("keeps a long group name accessible while constraining its title to the card"
   );
   render(GroupTiny, { group, class: "w-40" });
   const title = screen.getByRole("heading", { name });
-  expect(title.textContent?.trim()).toBe(name);
+  expect(title.textContent.trim()).toBe(name);
   // jsdom cannot lay out text: guard the fixed-width class that caused the overflow.
   expect(title.classList.contains("w-100")).toBe(false);
   expect(title.classList.contains("truncate")).toBe(true);

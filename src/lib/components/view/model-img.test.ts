@@ -46,7 +46,7 @@ describe("ModelImg", () => {
     });
     const { rerender } = render(ModelImg, { model: model(1) });
 
-    rerender({ model: model(2) });
+    await rerender({ model: model(2) });
     expect(resolvers).toHaveLength(2);
     resolvers[1]("http://localhost/thumb-2.png");
     await settle();

@@ -256,9 +256,9 @@ export function handleGridItemKeyDown<T>(
         shiftKey: event.shiftKey,
         bubbles: true,
       });
-      onClick(item, syntheticEvent);
+      void onClick(item, syntheticEvent);
     } else {
-      onClick(item, event);
+      void onClick(item, event);
     }
   }
 }

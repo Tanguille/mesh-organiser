@@ -83,7 +83,7 @@ describe("LinkButton", () => {
   it("renders nothing without a link", () => {
     const { container } = render(LinkButton, { link: null });
 
-    expect(container.textContent?.trim()).toBe("");
+    expect(container.textContent.trim()).toBe("");
   });
 
   it("renders a disabled fallback button without a link when withFallback is set", () => {
@@ -126,7 +126,7 @@ describe("LinkButton", () => {
     it("renders nothing by default", () => {
       const { container } = render(LinkButton, { link: unusableLink });
 
-      expect(container.textContent?.trim()).toBe("");
+      expect(container.textContent.trim()).toBe("");
     });
 
     it("renders nothing even when visible is forced", () => {
@@ -135,7 +135,7 @@ describe("LinkButton", () => {
         visible: true,
       });
 
-      expect(container.textContent?.trim()).toBe("");
+      expect(container.textContent.trim()).toBe("");
     });
 
     it("renders no button that could open the internal browser when visible is forced", () => {
@@ -166,6 +166,6 @@ describe("LinkButton", () => {
   it("renders nothing when visible is forced without a link", () => {
     const { container } = render(LinkButton, { link: null, visible: true });
 
-    expect(container.textContent?.trim()).toBe("");
+    expect(container.textContent.trim()).toBe("");
   });
 });

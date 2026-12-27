@@ -23,7 +23,11 @@ const available = [
 describe("LabelSelect", () => {
   beforeAll(() => {
     // jsdom lacks scrollIntoView, which bits-ui Select calls.
-    Element.prototype.scrollIntoView ??= () => {};
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      writable: true,
+      value: () => {},
+    });
   });
 
   it("shows the default placeholder when nothing is selected", () => {
@@ -80,7 +84,7 @@ describe("LabelSelect", () => {
     );
 
     const options = await screen.findAllByRole("option");
-    expect(options.map((option) => option.textContent?.trim())).toEqual([
+    expect(options.map((option) => option.textContent.trim())).toEqual([
       "Tools",
       "Toys",
       "Spare parts",

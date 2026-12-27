@@ -119,7 +119,7 @@ it("keeps prior membership and reports failure when a context move fails", async
     await screen.findByRole("button", { name: "Destination" }),
   );
   await waitFor(() => expect(move).toHaveBeenCalled());
-  expect(part.group?.id).toBe(8);
+  expect(part.group.id).toBe(8);
   expect(await screen.findByRole("alert")).toBeTruthy();
 });
 

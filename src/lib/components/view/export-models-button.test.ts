@@ -30,7 +30,7 @@ async function openMenu() {
   // The chevron trigger is the only other button next to "Open in folder".
   const trigger = screen
     .getAllByRole("button")
-    .find((button) => !button.textContent?.includes("Open in folder"))!;
+    .find((button) => !button.textContent.includes("Open in folder"))!;
   await fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
 }
 

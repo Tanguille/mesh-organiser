@@ -50,7 +50,7 @@ afterEach(() => {
   currentUser.lastSync = null;
 });
 
-function createSync(capability: unknown | Error) {
+function createSync(capability: unknown) {
   const request = vi.fn(async (path: string) => {
     if (path === "/sync/capabilities") {
       if (capability instanceof Error) throw capability;

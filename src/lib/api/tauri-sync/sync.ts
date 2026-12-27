@@ -72,7 +72,7 @@ export class SyncApi implements ISyncApi {
           { cause },
         );
       }
-      if (capabilities?.group_deletion_protocol !== 1) {
+      if (capabilities.group_deletion_protocol !== 1) {
         throw new Error(
           "This server needs an upgrade before syncing groups safely.",
         );

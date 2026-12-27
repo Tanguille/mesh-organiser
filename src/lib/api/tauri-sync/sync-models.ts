@@ -136,7 +136,7 @@ async function downloadSingleModel(
     },
   );
 
-  const id = localImportState.imported_models[0]?.model_ids[0];
+  const id = localImportState.imported_models.at(0)?.model_ids.at(0);
   if (localImportState.status === ImportStatus.Failure || id === undefined) {
     throw new Error(
       `Failed to import synced model "${serverModel.name}": ${localImportState.failure_reason ?? "No model was imported"}`,
