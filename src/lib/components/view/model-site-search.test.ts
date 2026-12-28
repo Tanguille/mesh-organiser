@@ -31,7 +31,7 @@ import ModelSiteSearch from "./model-site-search.svelte";
 
 vi.hoisted(() => {
   // jsdom has no matchMedia; svelte/reactivity touches it at import time.
-  window.matchMedia ??= (query: string) =>
+  window.matchMedia = (query: string) =>
     ({
       matches: false,
       media: query,

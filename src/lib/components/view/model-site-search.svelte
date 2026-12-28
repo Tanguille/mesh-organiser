@@ -124,7 +124,7 @@
 
   <div class="flex flex-row flex-wrap items-center gap-2">
     {#each modelSearch.sites as site (site.site)}
-      {@const status = modelSearch.statusBySite[site.site]}
+      {const status = $derived(modelSearch.statusBySite[site.site])}
       {#if !site.usable}
         <Button
           size="sm"
@@ -132,8 +132,9 @@
           aria-pressed={false}
           disabled
           title="Add the key under Settings → Model sites"
-          >{site.name} · needs API key</Button
         >
+          {site.name} · needs API key
+        </Button>
       {:else}
         <Button
           size="sm"
@@ -159,9 +160,11 @@
       {#if cards.length > 0}
         <div class="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
           {#each cards as card (cardKey(card.primary))}
-            {@const primary = card.primary}
+            {const primary = $derived(card.primary)}
             <Card class="flex flex-col gap-2 overflow-hidden p-2">
-              {#if primary.thumbnail_url && !brokenThumbnails.has(cardKey(primary))}
+              {#if
+                primary.thumbnail_url && !brokenThumbnails.has(cardKey(primary))
+              }
                 <img
                   src={primary.thumbnail_url}
                   alt=""
@@ -188,19 +191,27 @@
                 {#if !primary.free}
                   <Badge>Paid</Badge>
                 {/if}
-                {#if card.sources.some( (source) => linkedPages.has(source.page_url) )}
+                {#if
+                  card.sources.some((source) =>
+                    linkedPages.has(source.page_url),
+                  )
+                }
                   <Badge>In library</Badge>
                 {/if}
               </div>
               <div class="flex flex-row flex-wrap gap-1">
                 {#each card.sources as source (source.site)}
-                  {@const name = siteNames.get(source.site) ?? source.site}
+                  {const name = $derived(
+                    siteNames.get(source.site) ?? source.site,
+                  )}
                   {#if internalBrowserApi}
                     <Button
                       size="mi"
                       variant="outline"
-                      onclick={() => openPage(source.page_url)}>{name}</Button
+                      onclick={() => openPage(source.page_url)}
                     >
+                      {name}
+                    </Button>
                   {:else}
                     <Badge variant="outline">{name}</Badge>
                   {/if}
@@ -210,14 +221,17 @@
                 {#if primary.direct_import}
                   <AsyncButton
                     class="w-full"
-                    onclick={() => importResult(primary)}>Import</AsyncButton
+                    onclick={() => importResult(primary)}
                   >
+                    Import
+                  </AsyncButton>
                 {:else if internalBrowserApi}
                   <AsyncButton
                     class="w-full"
                     onclick={() => openPage(primary.page_url)}
-                    >Open page</AsyncButton
                   >
+                    Open page
+                  </AsyncButton>
                 {/if}
               </div>
             </Card>
@@ -225,11 +239,9 @@
         </div>
       {:else if allSettled}
         <div class="h-40">
-          <EmptyState
-            >{enabled.length > 0
-              ? "No results"
-              : "No sites enabled"}</EmptyState
-          >
+          <EmptyState>
+            {enabled.length > 0 ? "No results" : "No sites enabled"}
+          </EmptyState>
         </div>
       {/if}
 
@@ -248,9 +260,9 @@
       {/if}
 
       {#if anyHasMore}
-        <AsyncButton class="mx-auto" onclick={() => loadMore(api)}
-          >Load more</AsyncButton
-        >
+        <AsyncButton class="mx-auto" onclick={() => loadMore(api)}>
+          Load more
+        </AsyncButton>
       {/if}
     </div>
   {/if}

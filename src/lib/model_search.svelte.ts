@@ -26,7 +26,7 @@ export const modelSearch = $state({
   submittedText: "",
   freeOnly: false,
   resultsBySite: {} as Record<string, ModelSearchResult[]>,
-  statusBySite: {} as Record<string, SiteStatus>,
+  statusBySite: {} as Partial<Record<string, SiteStatus>>,
   /** Result pages that are already the link of a model in the library. */
   linkedPages: [] as string[],
 });
@@ -156,16 +156,16 @@ export async function runSearch(api: IModelSearchApi): Promise<void> {
 }
 
 export async function loadMore(api: IModelSearchApi): Promise<void> {
-  await Promise.all(
-    enabledSites()
-      .filter((site) => {
-        const status = modelSearch.statusBySite[site.site];
+  const nextPages = enabledSites().flatMap((site) => {
+    const status = modelSearch.statusBySite[site.site];
+    if (status?.state !== "done" || !status.hasMore) {
+      return [];
+    }
 
-        return status?.state === "done" && status.hasMore;
-      })
-      .map((site) =>
-        fetchPage(api, site.site, modelSearch.statusBySite[site.site].page + 1),
-      ),
+    return [{ site: site.site, page: status.page + 1 }];
+  });
+  await Promise.all(
+    nextPages.map(({ site, page }) => fetchPage(api, site, page)),
   );
 }
 
