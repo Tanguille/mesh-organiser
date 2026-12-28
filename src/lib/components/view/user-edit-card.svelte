@@ -164,7 +164,9 @@
     <CardTitle>User administration</CardTitle>
   </CardHeader>
   <CardContent class="flex flex-col gap-2">
-    {#each users.filter((x) => x.id > 1 && x.id != currentUser.id) as user (user.id)}
+    {#each
+      users.filter((x) => x.id > 1 && x.id != currentUser.id) as user (user.id)
+    }
       <div class="mr-1 flex flex-row gap-2">
         <p class="grow truncate text-sm capitalize">{user.username}</p>
         {#if !isDesktop}
@@ -172,9 +174,9 @@
             {@render iconTrigger(KeyRound)}
             <Popover.Content class="flex w-80 flex-col gap-10">
               <h1 class="text-center font-bold">Reset password</h1>
-              <Button variant="destructive" onclick={() => resetPassword(user)}
-                >Reset password for '{user.username}'</Button
-              >
+              <Button variant="destructive" onclick={() => resetPassword(user)}>
+                Reset password for '{user.username}'
+              </Button>
             </Popover.Content>
           </Popover.Root>
         {/if}
@@ -209,9 +211,9 @@
           {@render iconTrigger(Trash)}
           <Popover.Content class="flex w-80 flex-col gap-10">
             <h1 class="text-center font-bold">Are you sure?</h1>
-            <Button variant="destructive" onclick={() => deleteUser(user)}
-              >Delete account '{user.username}'</Button
-            >
+            <Button variant="destructive" onclick={() => deleteUser(user)}>
+              Delete account '{user.username}'
+            </Button>
           </Popover.Content>
         </Popover.Root>
       </div>

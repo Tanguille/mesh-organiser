@@ -7,24 +7,6 @@ use crate::{
     random_hex_32,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, sqlx::FromRow)]
-pub struct SyncIdentity {
-    pub instance_id: String,
-    pub account_id: String,
-}
-
-pub async fn get_sync_identity(
-    db: &DbContext,
-    user_id: i64,
-) -> Result<Option<SyncIdentity>, DbError> {
-    sqlx::query_as(
-        "SELECT sync_instance.instance_id, sync_accounts.account_id FROM sync_instance JOIN sync_accounts ON sync_accounts.user_id = ? WHERE sync_instance.singleton = 1",
-    )
-    .bind(user_id)
-    .fetch_optional(db)
-    .await
-}
-
 #[derive(sqlx::FromRow)]
 #[allow(clippy::struct_field_names)]
 struct UserDbQuery {
@@ -77,6 +59,52 @@ pub async fn get_auth_user(
         .fetch_optional(db)
         .await?
         .map(|row| (row.user.into_user(), row.account_id)))
+}
+
+/// The account linked to this identity. An unlinked identity is first linked to the one account with
+/// `verified_email`; pass `None` unless the provider vouches for the address.
+pub async fn find_or_link_identity(
+    db: &DbContext,
+    issuer: &str,
+    subject: &str,
+    verified_email: Option<&str>,
+) -> Result<Option<i64>, DbError> {
+    let linked = get_linked_user_id(db, issuer, subject).await?;
+    let (None, Some(email)) = (linked, verified_email) else {
+        return Ok(linked);
+    };
+
+    // Emails are unique case-sensitively, so two accounts can differ only in case; the count refuses
+    // to pick one. User 1 is the local administrator, which only manages accounts. The conflict is
+    // a simultaneous sign-in, or an account already linked to another subject.
+    sqlx::query(
+        "INSERT INTO user_identities (identity_issuer, identity_subject, identity_user_id)
+        SELECT ?1, ?2, user_id FROM users
+        WHERE user_email = ?3 COLLATE NOCASE AND user_id <> 1
+            AND (SELECT COUNT(*) FROM users WHERE user_email = ?3 COLLATE NOCASE) = 1
+        ON CONFLICT DO NOTHING",
+    )
+    .bind(issuer)
+    .bind(subject)
+    .bind(email)
+    .execute(db)
+    .await?;
+
+    get_linked_user_id(db, issuer, subject).await
+}
+
+async fn get_linked_user_id(
+    db: &DbContext,
+    issuer: &str,
+    subject: &str,
+) -> Result<Option<i64>, DbError> {
+    sqlx::query_scalar(
+        "SELECT identity_user_id FROM user_identities WHERE identity_issuer = ? AND identity_subject = ?",
+    )
+    .bind(issuer)
+    .bind(subject)
+    .fetch_optional(db)
+    .await
 }
 
 impl UserDbQuery {
@@ -225,7 +253,6 @@ pub async fn set_user_sync_token(
 }
 
 pub async fn clear_user_sync(db: &DbContext, user_id: i64) -> Result<(), DbError> {
-    let mut transaction = db.begin().await?;
     let bits = i64::from(UserPermissions::OnlineAccount.bits() ^ u32::MAX);
 
     sqlx::query!(
@@ -233,18 +260,8 @@ pub async fn clear_user_sync(db: &DbContext, user_id: i64) -> Result<(), DbError
         bits,
         user_id
     )
-    .execute(&mut *transaction)
+    .execute(db)
     .await?;
-
-    sqlx::query("DELETE FROM sync_transport_local_authorities WHERE user_id=?")
-        .bind(user_id)
-        .execute(&mut *transaction)
-        .await?;
-    sqlx::query("DELETE FROM causal_account_writers WHERE user_id=?")
-        .bind(user_id)
-        .execute(&mut *transaction)
-        .await?;
-    transaction.commit().await?;
 
     Ok(())
 }

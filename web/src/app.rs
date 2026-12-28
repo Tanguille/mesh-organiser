@@ -11,12 +11,18 @@ use axum::{Router, http::StatusCode, routing::any};
 use time::Duration;
 use tokio::{fs, signal};
 use tower_http::services::ServeDir;
-use tower_sessions::{ExpiredDeletion, Expiry, cookie::Key};
+use tower_sessions::{
+    ExpiredDeletion, Expiry, SessionManagerLayer, cookie::Key, service::SignedCookie,
+};
 
 use db::user_db;
 use service::{AppState, Configuration, export_service};
 
-use crate::{controller::auth_controller, session_store::SqliteStore};
+use crate::{
+    controller::{auth_controller, oidc_controller},
+    oidc::Oidc,
+    session_store::SqliteStore,
+};
 
 // Env var names live in one place so a lookup and the message naming it in an
 // error cannot drift apart.
@@ -25,10 +31,12 @@ const ENV_LOCAL_ACCOUNT_PASSWORD: &str = "LOCAL_ACCOUNT_PASSWORD";
 const ENV_REGENERATE_THUMBNAILS: &str = "REGENERATE_THUMBNAILS";
 const ENV_APP_CONFIG_PATH: &str = "APP_CONFIG_PATH";
 const ENV_ENABLE_MCP: &str = "ENABLE_MCP";
+const ENV_ALLOW_INSECURE_COOKIES: &str = "ALLOW_INSECURE_COOKIES";
 
 pub struct App {
     state: AppState,
     session_store: SqliteStore,
+    oidc: Option<Arc<Oidc>>,
 }
 
 pub fn parse_port() -> Result<u16, Box<dyn Error>> {
@@ -42,6 +50,11 @@ pub fn parse_port() -> Result<u16, Box<dyn Error>> {
             )
             .into()
         })
+}
+
+/// Reads a boolean env var: only a case-insensitive `true` turns it on.
+fn env_flag(name: &str) -> bool {
+    env::var(name).is_ok_and(|value| value.eq_ignore_ascii_case("true"))
 }
 
 fn ensure_config_file_exists(config_path: &Path) -> Result<(), Box<dyn Error>> {
@@ -207,6 +220,20 @@ pub async fn update_session_middleware(
     next.run(request).await
 }
 
+/// Browsers drop a `Secure` cookie set over plain HTTP outside localhost. Login still returns 204,
+/// then the next page load finds no session and looks like a login that does nothing, so callers
+/// pass `secure = false` only for plain-HTTP deployments.
+fn build_session_layer(
+    store: SqliteStore,
+    key: Key,
+    secure: bool,
+) -> SessionManagerLayer<SqliteStore, SignedCookie> {
+    SessionManagerLayer::new(store)
+        .with_secure(secure)
+        .with_expiry(Expiry::OnInactivity(Duration::days(7)))
+        .with_signed(key)
+}
+
 impl App {
     pub async fn new() -> Result<Self, Box<dyn Error>> {
         let config_path = env::var(ENV_APP_CONFIG_PATH)
@@ -217,6 +244,9 @@ impl App {
                 )
             })
             .map(PathBuf::from)?;
+
+        // Before touching the database, so a mistake in these variables stops startup cleanly.
+        let oidc = Oidc::from_variables(|name| env::var(name).ok())?.map(Arc::new);
 
         ensure_config_file_exists(&config_path)?;
         let configuration = load_and_prepare_config(&config_path).await?;
@@ -249,6 +279,7 @@ impl App {
         Ok(Self {
             state: app_state,
             session_store,
+            oidc,
         })
     }
 
@@ -278,10 +309,10 @@ impl App {
             key
         };
 
-        let session_layer = tower_sessions::SessionManagerLayer::new(session_store)
-            .with_secure(true)
-            .with_expiry(Expiry::OnInactivity(Duration::days(7)))
-            .with_signed(key);
+        // Opt-in: plain-HTTP access by IP or hostname needs non-Secure cookies, see
+        // `build_session_layer`.
+        let secure_cookies = !env_flag(ENV_ALLOW_INSECURE_COOKIES);
+        let session_layer = build_session_layer(session_store, key, secure_cookies);
 
         let backend = crate::user::Backend::new(self.state.db.clone());
         let auth_layer = axum_login::AuthManagerLayerBuilder::new(backend, session_layer).build();
@@ -306,20 +337,26 @@ impl App {
             .allow_credentials(true);
 
         let login_router = crate::controller::rate_limited(auth_controller::login_router());
+        let oidc_methods_router = oidc_controller::methods_router(self.oidc.is_some());
+        // Without configuration there are no routes, so they answer 404 below.
+        let oidc_router = self.oidc.map_or_else(Router::new, |oidc| {
+            crate::controller::rate_limited(oidc_controller::router(oidc, secure_cookies))
+        });
         // Opt-in: the endpoint lets an agent edit the library, so it is mounted only when
         // `ENABLE_MCP=true`. Merging an empty router leaves `/mcp` unrouted.
-        let mcp_router =
-            if env::var(ENV_ENABLE_MCP).is_ok_and(|value| value.eq_ignore_ascii_case("true")) {
-                crate::mcp::router(self.state.clone())
-            } else {
-                Router::new()
-            };
+        let mcp_router = if env_flag(ENV_ENABLE_MCP) {
+            crate::mcp::router(self.state.clone())
+        } else {
+            Router::new()
+        };
 
         // In each controller's router, `login_required!` is a route layer, so it guards only
         // the routes registered before it; public routes are registered after it.
         let app = Router::new()
             .merge(login_router)
             .merge(auth_controller::router())
+            .merge(oidc_methods_router)
+            .merge(oidc_router)
             .merge(crate::controller::blob_controller::router())
             .merge(crate::controller::model_controller::router())
             .merge(crate::controller::model_search_controller::router())
@@ -422,5 +459,59 @@ mod tests {
         assert_eq!(kept_blob.unwrap().id, kept_blob_id);
         assert!(kept_model_path.exists());
         assert!(kept_image_path.exists());
+    }
+
+    /// The `Set-Cookie` a password login returns, with the session layer built with `secure`.
+    async fn login_set_cookie(secure: bool) -> String {
+        let (_dir, app_state) = crate::test_support::app_state().await;
+        let password = crate::test_support::add_login_user(&app_state).await;
+        let store = super::SqliteStore::new(app_state.db.as_ref().clone());
+        store.migrate().await.unwrap();
+        let auth_layer = axum_login::AuthManagerLayerBuilder::new(
+            crate::user::Backend::new(app_state.db.clone()),
+            super::build_session_layer(store, super::Key::generate(), secure),
+        )
+        .build();
+        let router = super::auth_controller::login_router()
+            .with_state(app_state)
+            .layer(auth_layer);
+
+        let response =
+            tower::ServiceExt::oneshot(router, crate::test_support::login_request(&password))
+                .await
+                .unwrap();
+
+        assert_eq!(response.status(), axum::http::StatusCode::NO_CONTENT);
+        response.headers()[axum::http::header::SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    #[tokio::test]
+    async fn session_cookie_is_secure_unless_insecure_cookies_are_allowed() {
+        let secure_cookie =
+            tower_sessions::cookie::Cookie::parse(login_set_cookie(true).await).unwrap();
+        let insecure_cookie =
+            tower_sessions::cookie::Cookie::parse(login_set_cookie(false).await).unwrap();
+
+        assert_eq!(secure_cookie.secure(), Some(true));
+        assert_eq!(insecure_cookie.secure(), None);
+    }
+    /// Pins the env-var wiring `serve()` uses for `secure`:
+    /// `!env_flag(ENV_ALLOW_INSECURE_COOKIES)`. The cookie test passes the flag
+    /// literally, so a flipped `!` or a broken parser would pass the suite
+    /// untouched; this pins the parser itself (case-insensitive `true`, unset = false).
+    #[test]
+    fn env_flag_pins_the_insecure_cookie_wiring() {
+        // edition 2024: mutating the process environment is unsafe
+        unsafe {
+            std::env::set_var(super::ENV_ALLOW_INSECURE_COOKIES, "TRUE");
+            assert!(super::env_flag(super::ENV_ALLOW_INSECURE_COOKIES));
+            std::env::set_var(super::ENV_ALLOW_INSECURE_COOKIES, "true");
+            assert!(super::env_flag(super::ENV_ALLOW_INSECURE_COOKIES));
+            std::env::remove_var(super::ENV_ALLOW_INSECURE_COOKIES);
+            assert!(!super::env_flag(super::ENV_ALLOW_INSECURE_COOKIES));
+        }
     }
 }

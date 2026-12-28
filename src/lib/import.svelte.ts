@@ -37,7 +37,7 @@ export function resetImportState(): void {
 }
 
 export function navigateToImportPage(): void {
-  goto(resolve("/import"));
+  void goto(resolve("/import"));
 }
 
 export function getFileFromUrl(url: string) {

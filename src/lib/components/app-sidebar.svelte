@@ -274,9 +274,9 @@
           {#each main_group_entries as entry (entry.url)}
             <Sidebar.MenuItem>
               <Sidebar.MenuButton
-                class={current_url == entry.url
-                  ? "border-l-2 border-secondary"
-                  : ""}
+                class={
+                  current_url == entry.url ? "border-l-2 border-secondary" : ""
+                }
               >
                 {#snippet child({ props })}
                   <a
@@ -394,12 +394,14 @@
   level: number;
   parentId?: number;
 })}
-  {@const labelWithChildren = labelsById.get(label.id)}
+  {const labelWithChildren = $derived(labelsById.get(label.id))}
 
   {#if labelWithChildren}
-    {@const meta = labelWithChildren.meta}
-    {@const href = `/label/${meta.id}${parentId ? `?parentId=${parentId}` : ""}`}
-    {@const onLabelUrl = current_url === `/label/${meta.id}`}
+    {const meta = $derived(labelWithChildren.meta)}
+    {const href = $derived(
+      `/label/${meta.id}${parentId ? `?parentId=${parentId}` : ""}`,
+    )}
+    {const onLabelUrl = $derived(current_url === `/label/${meta.id}`)}
     {#if labelWithChildren.children.length <= 0 || level > 5}
       {@render LabelLink({
         meta,
@@ -436,10 +438,12 @@
       {/snippet}
       <Collapsible.Root
         class="group/collapsible [&[data-state=open]>li>a>svg.chevron:first-child]:rotate-90"
-        open={currentUrlChild != null &&
+        open={
+          currentUrlChild != null &&
           labelWithChildren.effectiveLabels.some(
             (c) => c.id === currentUrlChild.id,
-          )}
+          )
+        }
       >
         {@render LabelLink({
           meta,

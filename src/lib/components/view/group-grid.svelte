@@ -432,11 +432,11 @@
           class="flex flex-wrap justify-between gap-2 px-5 text-xs text-muted-foreground"
         >
           <span aria-live="polite">{selected.length} selected</span>
-          <span
-            >Ctrl/⌘+A select loaded · {configurationMeta.applicationReadOnly
-              ? ""
-              : "F2 rename · "}Enter open</span
-          >
+          <span>
+            Ctrl/⌘+A select loaded ·
+            {configurationMeta.applicationReadOnly ? "" : "F2 rename · "}Enter
+            open
+          </span>
         </div>
       {/if}
       {#if effectiveSplitSetting === "no_split"}
@@ -466,13 +466,12 @@
         <EmptyState>
           {#if searchText || hasFileTypeFilter}
             No matching groups
-            <button type="button" class="ml-2 underline" onclick={clearFilters}
-              >Clear filters</button
-            >
+            <button type="button" class="ml-2 underline" onclick={clearFilters}>
+              Clear filters
+            </button>
           {:else}
-            No groups found. <a href={resolve("/import")} class="underline"
-              >Import models</a
-            >
+            No groups found.
+            <a href={resolve("/import")} class="underline">Import models</a>
           {/if}
         </EmptyState>
       {/if}
@@ -498,8 +497,10 @@
         {#if effectiveSplitSetting === "no_split"}
           <a
             class={buttonVariants({ variant: "default" })}
-            href={resolve("/group/" + selected[0].meta.id)}>View models</a
+            href={resolve("/group/" + selected[0].meta.id)}
           >
+            View models
+          </a>
         {/if}
         {#if selected[0].models.length >= 2}
           {@render SelectedModelsEditor()}
@@ -604,7 +605,9 @@
       >
         {#if configuration.size_option_groups.includes("List")}
           {#each loadedGroups as group (group.meta.id)}
-            {@const isSelected = selection.selectedSet.has(group.meta.id)}
+            {const isSelected = $derived(
+              selection.selectedSet.has(group.meta.id),
+            )}
             <div class="grid w-full grid-cols-[auto_1fr] items-center gap-2">
               {@render GroupCheckbox(group, "", isSelected)}
               <div
@@ -622,7 +625,8 @@
                     goto(resolve("/group/" + group.meta.id));
                 }}
                 onmousedown={(e) =>
-                  selection.earlyOnClick(group, e, isSelected)}
+                  selection.earlyOnClick(group, e, isSelected)
+                }
                 class="min-w-0 cursor-pointer"
               >
                 <GroupTinyList
@@ -636,7 +640,9 @@
           {/each}
         {:else}
           {#each loadedGroups as group (group.meta.id)}
-            {@const isSelected = selection.selectedSet.has(group.meta.id)}
+            {const isSelected = $derived(
+              selection.selectedSet.has(group.meta.id),
+            )}
             <div class="group relative">
               <div
                 role="option"
@@ -653,7 +659,8 @@
                     goto(resolve("/group/" + group.meta.id));
                 }}
                 onmousedown={(e) =>
-                  selection.earlyOnClick(group, e, isSelected)}
+                  selection.earlyOnClick(group, e, isSelected)
+                }
                 class="cursor-pointer"
               >
                 <GroupTiny

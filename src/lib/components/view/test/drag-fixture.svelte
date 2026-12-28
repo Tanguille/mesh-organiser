@@ -23,7 +23,8 @@
     </div>
   </DragSelectedModels>
   <div data-drag-type="label" data-drag-param="9">
-    <svg aria-label="label icon"><path data-testid="label-path" d="M0 0" /></svg
-    >
+    <svg aria-label="label icon">
+      <path data-testid="label-path" d="M0 0" />
+    </svg>
   </div>
 </DragSelectedModelsRoot>

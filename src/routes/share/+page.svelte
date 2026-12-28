@@ -32,7 +32,7 @@
     <div class="mb-4 rounded-md bg-primary p-2">
       <Share2 />
     </div>
-    No shares available. Share models via the share option in the model and group
-    menu's.
+    No shares available. Share models via the share option in the model and
+    group menu's.
   </div>
 {/if}

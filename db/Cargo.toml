@@ -9,7 +9,6 @@ workspace = true
 [dependencies]
 bitflags = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
-serde_json = { workspace = true }
 sha2 = { workspace = true }
 rand = { workspace = true }
 chrono = { workspace = true }
@@ -22,7 +21,6 @@ sqlx = { workspace = true, features = [
 ] }
 indexmap = { workspace = true }
 itertools = { workspace = true }
-libsqlite3-sys = { workspace = true }
 strum = { workspace = true, features = ["derive"] }
 password-auth = { workspace = true }
 

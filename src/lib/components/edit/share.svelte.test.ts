@@ -54,7 +54,7 @@ describe("Share", () => {
     const second = $state(makeShare("b"));
     const { rerender } = render(ShareCard, { share: first });
 
-    rerender({ share: second });
+    await rerender({ share: second });
     await tick();
 
     expect(shareApi.getShareLink).toHaveBeenCalledTimes(2);

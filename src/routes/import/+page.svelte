@@ -163,11 +163,12 @@
   {#if importState.status == ImportStatus.Finished}
     <div class="flex w-full flex-col gap-1">
       <div class="mt-4 flex flex-row justify-center gap-5">
-        <Button onclick={resetImportState}
-          ><Undo2 /> Import another model</Button
-        >
+        <Button onclick={resetImportState}>
+          <Undo2 /> Import another model
+        </Button>
         <div class="my-auto">
-          Imported {countWriter(
+          Imported
+          {countWriter(
             "group",
             importedGroups.filter((g) => g.meta.id >= 0),
           )}, {countWriter("model", importedModels)}
@@ -208,9 +209,11 @@
   {:else if importState.status == ImportStatus.Idle}
     <!-- An active search takes the whole page, so its results can scroll. -->
     <div
-      class={modelSearch.submittedText
-        ? "flex h-full w-full flex-col gap-4 overflow-hidden p-4"
-        : "my-auto flex h-fit flex-col gap-5"}
+      class={
+        modelSearch.submittedText
+          ? "flex h-full w-full flex-col gap-4 overflow-hidden p-4"
+          : "my-auto flex h-fit flex-col gap-5"
+      }
     >
       {#if modelSearchApi}
         <ModelSiteSearch api={modelSearchApi} />
@@ -228,15 +231,20 @@
                 <Button
                   class="grow"
                   onclick={() =>
-                    withDialog(() => tauriImportApi?.openFilesForImporting())}
-                  disabled={dialog_open}><File /> Import File</Button
+                    withDialog(() => tauriImportApi?.openFilesForImporting())
+                  }
+                  disabled={dialog_open}
                 >
+                  <File /> Import File
+                </Button>
                 <Button
                   class="grow"
                   onclick={() =>
-                    withDialog(() => tauriImportApi?.openFolderForImporting())}
+                    withDialog(() => tauriImportApi?.openFolderForImporting())
+                  }
                   disabled={dialog_open}
-                  ><Folder /> Import Folder
+                >
+                  <Folder /> Import Folder
                 </Button>
               </div>
 
@@ -269,8 +277,10 @@
               <Button
                 class="grow"
                 onclick={handleWebImport}
-                disabled={dialog_open}><File /> Import Files</Button
+                disabled={dialog_open}
               >
+                <File /> Import Files
+              </Button>
             </CardContent>
           </Card>
         {/if}
@@ -279,17 +289,19 @@
           <Card>
             <CardHeader>
               <CardTitle>Open model website</CardTitle>
-              <CardDescription
-                >Browse external repositories in a new window.{#if isDesktop}<br
-                  />Downloads are redirected to this application.{/if}</CardDescription
-              >
+              <CardDescription>
+                Browse external repositories in a new window.{#if isDesktop}
+                  <br />Downloads are redirected to this application.
+                {/if}
+              </CardDescription>
             </CardHeader>
             <CardContent class="grid grid-cols-2 gap-4">
               {#each model_sites as site (site.url)}
                 <AsyncButton
                   onclick={() =>
                     internalBrowserApi?.openInternalBrowser(site.url) ??
-                    Promise.resolve()}
+                    Promise.resolve()
+                  }
                   class={site.class}
                 >
                   {#if site.icon}
@@ -319,12 +331,15 @@
       {/if}
       {#if importState.status == ImportStatus.ProcessingThumbnails}
         <h1>
-          Generated {importState.finished_thumbnails_count}/{importState.model_count}
+          Generated {importState.finished_thumbnails_count}/{
+            importState.model_count
+          }
           thumbnails...
         </h1>
       {:else if importState.imported_models_count > 0}
         <h1>
-          Imported {importState.imported_models_count}/{importState.model_count} models...
+          Imported {importState.imported_models_count}/{importState.model_count}
+          models...
         </h1>
       {:else}
         <h1>Importing model...</h1>

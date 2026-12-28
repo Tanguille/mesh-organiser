@@ -50,7 +50,7 @@ afterEach(() => {
   currentUser.lastSync = null;
 });
 
-function createSync(capability: unknown | Error) {
+function createSync(capability: unknown) {
   const request = vi.fn(async (path: string) => {
     if (path === "/sync/capabilities") {
       if (capability instanceof Error) throw capability;
@@ -73,7 +73,6 @@ function createSync(capability: unknown | Error) {
 describe("sync protocol compatibility", () => {
   it.each([
     ["a missing capability", {}],
-    ["a null capability response", null],
     ["a malformed capability response", "supported"],
     ["an unsupported version", { group_deletion_protocol: 2 }],
     ["an old server without the endpoint", new Error("HTTP 404")],
@@ -98,6 +97,14 @@ describe("sync protocol compatibility", () => {
     expect(calls.syncResources).not.toHaveBeenCalled();
     expect(calls.invoke).not.toHaveBeenCalled();
     expect(currentUser.lastSync).toBe(previousSync);
+  });
+
+  it("rejects a null capability response with the upgrade message", async () => {
+    const { sync } = createSync(null);
+
+    await expect(sync.syncData()).rejects.toThrow(
+      "This server needs an upgrade before syncing groups safely.",
+    );
   });
 
   it("stops before writes when the server supports a protocol the client cannot safely use", async () => {

@@ -35,9 +35,11 @@
         <ModelImg model={props.group.models[0]} class="h-full w-full" />
       {:else}
         <div
-          class={props.group.models.length === 2
-            ? "grid grid-cols-2 gap-1"
-            : "grid grid-flow-col grid-cols-2 grid-rows-2 gap-1"}
+          class={
+            props.group.models.length === 2
+              ? "grid grid-cols-2 gap-1"
+              : "grid grid-flow-col grid-cols-2 grid-rows-2 gap-1"
+          }
         >
           {#each props.group.models.slice(0, 4) as model (model.id)}
             <ModelImg {model} class="h-full w-full" />
@@ -46,9 +48,9 @@
       {/if}
     </div>
     {#if props.group.models.length >= 2}
-      <Badge class="absolute right-2 bottom-2"
-        >{props.group.models.length}</Badge
-      >
+      <Badge class="absolute right-2 bottom-2">
+        {props.group.models.length}
+      </Badge>
     {/if}
 
     <div class="absolute bottom-2 left-2 flex flex-col gap-2">

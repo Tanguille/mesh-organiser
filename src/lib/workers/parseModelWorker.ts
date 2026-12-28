@@ -89,7 +89,7 @@ export function loadModel(
       "for fileType:",
       fileType,
       "buffer length:",
-      buffer?.length ?? "(n/a)",
+      buffer.length,
     );
     return null;
   }
@@ -105,9 +105,13 @@ self.onmessage = async (e: MessageEvent<unknown>) => {
     const geometry = loadModel(buffer, fileType);
 
     if (geometry) {
-      if (geometry.attributes.position) {
-        const position = geometry.attributes.position.array.buffer;
-        const normal = geometry.attributes.normal?.array?.buffer || null;
+      const attributes = geometry.attributes as Record<
+        string,
+        { array: { buffer: ArrayBufferLike }; count: number } | undefined
+      >;
+      if (attributes.position) {
+        const position = attributes.position.array.buffer;
+        const normal = attributes.normal?.array.buffer ?? null;
 
         const transferables = [position];
         if (normal) {
@@ -118,7 +122,7 @@ self.onmessage = async (e: MessageEvent<unknown>) => {
           {
             success: true,
             geometry: {
-              vertexCount: geometry.attributes.position.count,
+              vertexCount: attributes.position.count,
               position: position,
               normal: normal,
             },

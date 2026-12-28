@@ -69,9 +69,9 @@
             type="color"
             class="col-span-2 h-8"
           />
-          <Button size="sm" class="text-xs" onclick={setRandomColor}
-            >Random</Button
-          >
+          <Button size="sm" class="text-xs" onclick={setRandomColor}>
+            Random
+          </Button>
         </div>
         <div class="grid grid-cols-1 items-center gap-4">
           <Button onclick={addLabel} disabled={!newLabelName}>Create</Button>

@@ -68,7 +68,7 @@ export async function* pagedStream<T>(
   let prefetchNextTask: Promise<T[]> | null = null;
 
   try {
-    while (true) {
+    for (;;) {
       prefetchNextTask ??= fetchPage(page);
 
       const items = await prefetchNextTask;

@@ -74,8 +74,9 @@
         class="col-span-2 grow border-primary"
         placeholder="New entry"
       />
-      <Button onclick={addEntry} disabled={newName.length <= 0}><Plus /></Button
-      >
+      <Button onclick={addEntry} disabled={newName.length <= 0}>
+        <Plus />
+      </Button>
     </div>
   </Popover.Content>
 </Popover.Root>

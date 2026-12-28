@@ -21,6 +21,7 @@ services:
       - APP_CONFIG_PATH=/cfg/config.json
       #- LOCAL_ACCOUNT_PASSWORD=${LOCAL_ACCOUNT_PASSWORD}
       #- SERVER_PORT=3000
+      #- ALLOW_INSECURE_COOKIES=true
     volumes:
       - ${DATA}:/cfg
     ports:
@@ -40,6 +41,8 @@ DATA=/path/to/storage/folder
 
 Save the example files as `compose.yaml` and `.env` in the same folder. Set `DATA` to your storage directory. Generate a private password (for example, with `openssl rand -hex 64`), set `LOCAL_ACCOUNT_PASSWORD` in `.env`, and uncomment its entry under `environment` in `compose.yaml` so the container receives it.
 
+If you reach the server over plain HTTP (by IP or hostname, not localhost and not through an HTTPS reverse proxy), uncomment `ALLOW_INSECURE_COOKIES=true` under `environment`, or browsers will drop the login cookie and login will appear to do nothing.
+
 Mesh organiser web makes use of a local account as entrypoint for server admins. It is important you do not use the default local account for model organisation. Use the local account only to create and/or manage other accounts in the settings. If you want to give access to user management to other accounts, under the user edit menu you will find an `Admin user` flag.
 
 On each startup, the server resets the local administrator password to the supplied value. If the variable is unset, it generates a random password and keeps it out of the logs.
@@ -51,6 +54,8 @@ After you started the mesh organiser web server (with for example `docker compos
 
 Create a new user in the settings using the local account. Optionally edit this new user and give it the `Admin user` flag. Then log out of the local account, and into your newly created account. You are now ready to use Mesh Organiser Web!
 
+On a phone, open the server in Chrome and choose **Install app** (or **Add to home screen**) from the menu. The library then opens full screen from its own icon.
+
 ### Environment variables
 
 | Key                    | Value                                        | Default    | Required |
@@ -58,6 +63,33 @@ Create a new user in the settings using the local account. Optionally edit this 
 | APP_CONFIG_PATH        | Path to the server configuration             | -          | Yes      |
 | LOCAL_ACCOUNT_PASSWORD | Password for the `local@noemail.com` account | Random key | No       |
 | SERVER_PORT            | Port to host Mesh Organiser Web on           | 3000       | No       |
+| ALLOW_INSECURE_COOKIES | Allow cookies without Secure over plain HTTP | false      | No       |
+
+### Single sign-on (OpenID Connect)
+
+Users can sign in through an identity provider such as Authentik, Authelia, Keycloak or Pocket ID, next to the password login. Create a confidential client at the provider with the callback URL below, then set these variables and restart:
+
+| Key                | Value                                                                      | Required |
+| ------------------ | -------------------------------------------------------------------------- | -------- |
+| OIDC_ISSUER_URL    | Issuer, exactly as in the provider's `.well-known/openid-configuration`    | Yes      |
+| OIDC_CLIENT_ID     | Client id                                                                  | Yes      |
+| OIDC_CLIENT_SECRET | Client secret                                                              | Yes      |
+| OIDC_REDIRECT_URL  | Public callback URL: `https://mesh.example.com/api/v1/login/oidc/callback` | Yes      |
+| OIDC_ALLOWED_GROUP | Only members of this group may sign in through the provider                | No       |
+
+Put them in the same `environment:` list as the variables above. The login page then shows "Sign in with SSO".
+
+**Accounts are linked, not created.** An administrator creates the account first. The first sign-in links it when the provider sends the same email address with `email_verified: true`. After that the link stays, even if either address changes. The `local@noemail.com` account is never linked.
+
+> [!WARNING]
+> Mesh Organiser trusts the provider's `email_verified`. Anyone who can make the provider send another person's address as verified can take over that person's account, as long as it is not linked yet.
+
+- **Authentik** sends `email_verified: false` by default. Add an email scope mapping that returns `true`, but only if your users cannot change their own email address in Authentik.
+- **Keycloak** needs a group membership mapper for `groups`. It sends `/group` unless you turn off "Full group path".
+- **Groups** are checked when signing in. Removing someone from the group does not end a session they already have, and does not block their Mesh Organiser password.
+- **Users can change their own Mesh Organiser email address**, so someone can enter a colleague's address before that colleague's first sign-in and receive their link. To undo a link, or to link a user you recreated at the provider, stop the server and run `DELETE FROM user_identities WHERE identity_user_id = <user id>;` on `db.sqlite`.
+- **Serve Mesh Organiser at the root of its host** (`https://mesh.example.com/`, not `https://example.com/mesh/`). After a sign-in the server sends the browser to `/` or `/login`.
+- **A provider with a private certificate authority:** mount a PEM file that has your CA certificate and the public root certificates, and set `SSL_CERT_FILE` to its path. The file replaces the built-in root certificates.
 
 ### Configuration
 

@@ -73,24 +73,6 @@ async fn independent_databases_and_accounts_receive_distinct_identities() {
     assert_ne!(first_local, second_local);
     assert_ne!(first_local, other_account);
     assert_eq!(account(&first, -1).await, None);
-    let local_identity = user_db::get_sync_identity(&first, local_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(local_identity.instance_id, first_instance);
-    assert_eq!(local_identity.account_id, first_local);
-    let other_identity = user_db::get_sync_identity(&first, other)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(other_identity.instance_id, first_instance);
-    assert_eq!(other_identity.account_id, other_account);
-    assert!(
-        user_db::get_sync_identity(&first, -1)
-            .await
-            .unwrap()
-            .is_none()
-    );
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sync_instance")
         .fetch_one(&first)
         .await

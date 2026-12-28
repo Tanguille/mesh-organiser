@@ -8,44 +8,6 @@ use crate::{
     set_timestamp_column, timestamp_or_now,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, sqlx::FromRow)]
-pub struct ResourceSyncResource {
-    pub global_id: String,
-    pub incarnation: String,
-}
-
-pub async fn get_resource_sync_snapshot(
-    db: &DbContext,
-    user: &User,
-) -> Result<Vec<ResourceSyncResource>, DbError> {
-    let mut connection = db.acquire().await?;
-    get_resource_sync_snapshot_in(&mut connection, user).await
-}
-
-pub(crate) async fn get_resource_sync_snapshot_in(
-    db: &mut sqlx::SqliteConnection,
-    user: &User,
-) -> Result<Vec<ResourceSyncResource>, DbError> {
-    let resources: Vec<ResourceSyncResource> = sqlx::query_as(
-        "SELECT resource_unique_global_id AS global_id, resource_incarnation AS incarnation FROM resources WHERE resource_user_id = ? ORDER BY resource_id",
-    )
-    .bind(user.id)
-    .fetch_all(db)
-    .await?;
-    let mut ids = std::collections::HashSet::new();
-    if resources.iter().any(|resource| {
-        resource.global_id.is_empty()
-            || resource.incarnation.is_empty()
-            || !ids.insert(&resource.global_id)
-    }) {
-        return Err(DbError::Protocol(
-            "Invalid or ambiguous resource sync identity".into(),
-        ));
-    }
-
-    Ok(resources)
-}
-
 pub async fn get_resources(db: &DbContext, user: &User) -> Result<Vec<ResourceMeta>, DbError> {
     sqlx::query_as("SELECT * FROM resources WHERE resource_user_id = ? ORDER BY resource_name ASC")
         .bind(user.id)

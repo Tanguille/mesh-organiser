@@ -133,6 +133,7 @@ export const IUserLoginApi = Symbol("IUserLoginApi");
 
 export interface IUserLoginApi {
   loginUser(email: string, password: string): Promise<void>;
+  isOidcEnabled(): Promise<boolean>;
 }
 
 export const IUserManageSelfApi = Symbol("IUserManageSelfApi");

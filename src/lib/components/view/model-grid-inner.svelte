@@ -93,7 +93,7 @@
     >
       {#if itemSize.includes("List")}
         {#each availableModels as model (model.id)}
-          {@const isSelected = selection.selectedSet.has(model.id)}
+          {const isSelected = $derived(selection.selectedSet.has(model.id))}
           <div class="flex w-full items-center gap-2">
             {@render ModelCheckbox(model, "", isSelected)}
             <div
@@ -118,7 +118,7 @@
         {/each}
       {:else}
         {#each availableModels as model (model.id)}
-          {@const isSelected = selection.selectedSet.has(model.id)}
+          {const isSelected = $derived(selection.selectedSet.has(model.id))}
           <div class="group relative">
             <div
               role="option"

@@ -23,7 +23,10 @@ const availableThemes = {
 };
 
 export function getThemeName(theme: string): string {
-  return availableThemes[theme as keyof typeof availableThemes] ?? "(Unknown)";
+  const name: string | undefined = (
+    availableThemes as Record<string, string | undefined>
+  )[theme];
+  return name ?? "(Unknown)";
 }
 
 export function getAvailableThemes(): string[] {

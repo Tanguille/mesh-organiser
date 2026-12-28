@@ -123,7 +123,7 @@ export async function initTauriLocalApis(): Promise<void> {
   }
 
   const webview = getCurrentWebview();
-  webview.setZoom(configuration.zoom_level / 100);
+  await webview.setZoom(configuration.zoom_level / 100);
 
   const debounced_resize = debounce(() => {
     const zoom_level = Math.round(
@@ -145,7 +145,7 @@ export async function initTauriLocalApis(): Promise<void> {
   container.addSingleton(ISettingsApi, settings);
   container.addSingleton(IHostApi, hostApi);
 
-  checkForUpdates();
+  void checkForUpdates();
 
   panicState.inPanic = false;
   if (currentUser.syncToken && currentUser.syncUrl) {
@@ -240,8 +240,7 @@ async function checkForUpdates(): Promise<void> {
     console.log(update);
 
     if (
-      update &&
-      update.version &&
+      update?.version &&
       update.version !== configuration.ignore_update &&
       configuration.ignore_update !== "always"
     ) {

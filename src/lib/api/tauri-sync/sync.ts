@@ -23,7 +23,7 @@ import { resetImportState } from "#lib/import.svelte";
 import { getContainer } from "../dependency_injection";
 
 function requireImplementedGroupSync(): void {
-  // shortcut: sync is paused until causal group conflict handling is implemented.
+  // shortcut: sync is paused until group conflict handling is implemented.
   throw new Error(
     "Sync is unavailable until safe group conflict handling is implemented.",
   );
@@ -58,7 +58,7 @@ export class SyncApi implements ISyncApi {
       getContainer().optional<ISwitchUserApi>(ISwitchUserApi);
 
     try {
-      let capabilities: { group_deletion_protocol?: number };
+      let capabilities: { group_deletion_protocol?: number } | null;
       try {
         capabilities = await this.requestApi.request(
           "/sync/capabilities",

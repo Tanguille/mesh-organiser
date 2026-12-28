@@ -49,7 +49,9 @@
       ref.lookAt(0, 0, 0);
     }}
   >
-    <OrbitControls enableDamping={true} autoRotate={props.autoRotate ?? true}
+    <OrbitControls
+      enableDamping={true}
+      autoRotate={props.autoRotate ?? true}
     ></OrbitControls>
   </T.PerspectiveCamera>
 

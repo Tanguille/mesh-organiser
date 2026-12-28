@@ -63,7 +63,7 @@ export class ServerRequestApi implements IServerRequestApi {
     if (data != null) {
       if (method === HttpMethod.GET) {
         const obj =
-          typeof data === "object" && data !== null && !Array.isArray(data)
+          typeof data === "object" && !Array.isArray(data)
             ? (data as Record<string, unknown>)
             : {};
         const filteredData: Record<string, unknown> = Object.fromEntries(

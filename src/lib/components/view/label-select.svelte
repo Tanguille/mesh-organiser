@@ -62,10 +62,10 @@
     <Select.Group>
       <Select.GroupHeading>Available labels</Select.GroupHeading>
       {#each availableLabels as label (label.id)}
-        <Select.Item value={label.id.toString()} label={label.name}
-          ><Tag style={`color: ${label.color};`} size="18" class="mr-3" />
-          {label.name}</Select.Item
-        >
+        <Select.Item value={label.id.toString()} label={label.name}>
+          <Tag style={`color: ${label.color};`} size="18" class="mr-3" />
+          {label.name}
+        </Select.Item>
       {/each}
     </Select.Group>
     <Select.Separator />

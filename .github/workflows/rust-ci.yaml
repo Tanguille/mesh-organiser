@@ -62,7 +62,7 @@ jobs:
       # --fail/--retry, so one GitHub error page became the "tarball" and broke CI.
       # install-action retries and checks the release checksum.
       - name: Install cargo-machete
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
           tool: cargo-machete
       - name: Detect unused dependencies
@@ -103,6 +103,6 @@ jobs:
       # installs no extra target for Windows (only macOS installs explicit
       # targets), so tauri build uses the windows-latest host default:
       # x86_64-pc-windows-msvc. Checking that catches Unix-only dependencies
-      # (such as rustix) without a platform guard.
+      # without a platform guard.
       - name: Check service on Windows
         run: cargo check --locked -p service --target x86_64-pc-windows-msvc

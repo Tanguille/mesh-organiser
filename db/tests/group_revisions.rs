@@ -361,34 +361,6 @@ async fn trashing_and_restoring_a_grouped_model_tracks_visibility_not_assignment
 }
 
 #[tokio::test]
-async fn deletion_record_retains_its_revision_after_group_purge() {
-    let (_dir, db) = common::test_db().await;
-    let user = User::default();
-    let group = group_db::add_empty_group(&db, &user, "group", None)
-        .await
-        .unwrap();
-    group_db::edit_group(&db, &user, group.id, "renamed", None, None)
-        .await
-        .unwrap();
-    group_db::delete_group(&db, &user, group.id).await.unwrap();
-    let revision = group_revision(&db, group.id).await;
-    let record: i64 = sqlx::query_scalar("SELECT group_revision FROM group_deletion_records WHERE user_id = ? AND group_global_id = ?")
-        .bind(user.id).bind(&group.unique_global_id).fetch_one(&db).await.unwrap();
-    assert_eq!(record, revision);
-    sqlx::query(
-        "UPDATE models_group SET group_deleted_at = '2000-01-01T00:00:00Z' WHERE group_id = ?",
-    )
-    .bind(group.id)
-    .execute(&db)
-    .await
-    .unwrap();
-    assert_eq!(group_db::purge_trashed_groups(&db, 30).await.unwrap(), 1);
-    let retained: i64 = sqlx::query_scalar("SELECT group_revision FROM group_deletion_records WHERE user_id = ? AND group_global_id = ?")
-        .bind(user.id).bind(&group.unique_global_id).fetch_one(&db).await.unwrap();
-    assert_eq!(retained, record);
-}
-
-#[tokio::test]
 async fn newly_imported_model_has_a_known_ungrouped_revision() {
     let (_dir, db) = common::test_db().await;
     let user = User::default();

@@ -7,6 +7,7 @@
   import { Toaster } from "#lib/components/ui/sonner/index.js";
   import { toast } from "svelte-sonner";
   import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { resolve } from "$app/paths";
   import { IsMobile } from "#lib/hooks/is-mobile.svelte";
   import { setTheme } from "#lib/theme";
@@ -80,7 +81,12 @@
       let userApi = getContainer().optional<IUserApi>(IUserApi);
 
       if (userApi) {
-        if (!(await userApi.isAuthenticated())) {
+        // Going to /login while already there would drop the reason a sign-in was refused, which is
+        // in the query.
+        if (
+          !(await userApi.isAuthenticated()) &&
+          page.url.pathname !== resolve("/login")
+        ) {
           await goto(resolve("/login"));
         }
       }
