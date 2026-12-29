@@ -158,7 +158,15 @@ export async function runSearch(api: IModelSearchApi): Promise<void> {
 export async function loadMore(api: IModelSearchApi): Promise<void> {
   const nextPages = enabledSites().flatMap((site) => {
     const status = modelSearch.statusBySite[site.site];
-    if (status?.state !== "done" || !status.hasMore) {
+    if (!status?.hasMore) {
+      return [];
+    }
+    // A site that failed on a later page is retried, so Load more is never a dead control; a
+    // page-1 failure has `page: 0` and no results to show with it.
+    if (
+      status.state !== "done" &&
+      !(status.state === "failed" && status.page > 0)
+    ) {
       return [];
     }
 

@@ -82,6 +82,9 @@ pub async fn get_sites(
 
 /// What is out of range in a search request, or `None` when it is in range.
 fn search_params_error(params: &SearchParams) -> Option<&'static str> {
+    if params.text.trim().is_empty() {
+        return Some("text is empty");
+    }
     if params.text.chars().count() > 200 {
         return Some("text is longer than 200 characters");
     }
@@ -390,6 +393,24 @@ mod tests {
         .await;
 
         assert_eq!(status, axum::http::StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn search_with_an_empty_text_is_a_bad_request() {
+        let (_dir, app, cookie) = logged_in_app("").await;
+
+        for text in ["", "%20%20%20"] {
+            let (status, _) = send(
+                &app,
+                get(
+                    &format!("/api/v1/model_search/Printables?text={text}&page=1"),
+                    Some(&cookie),
+                ),
+            )
+            .await;
+
+            assert_eq!(status, axum::http::StatusCode::BAD_REQUEST, "{text:?}");
+        }
     }
 
     #[tokio::test]

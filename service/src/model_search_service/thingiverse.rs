@@ -283,6 +283,10 @@ mod tests {
         let files = super::files(super::API_BASE, &page.results[0].id, &token)
             .await
             .unwrap();
+        assert!(
+            !files.is_empty(),
+            "the first result should have a file with a direct_url"
+        );
         assert!(files.iter().all(|file| {
             super::super::is_allowed_download_url(&file.url, super::DOWNLOAD_HOSTS)
         }));

@@ -532,7 +532,9 @@ fn no_importable_files() -> ServiceError {
 ///
 /// The download helper names the file from the response (Content-Disposition, else the last URL
 /// segment), which can lack the extension `file.name` has; the directory import would then skip
-/// it without an error.
+/// it without an error. The site's name also decides the kind: a response that names a model
+/// file `x.zip` must not be unpacked as an archive, and one that names an archive `x.stl` must
+/// not be imported as a model.
 async fn download_file(
     client: &Client,
     file: RemoteFile,
@@ -540,7 +542,8 @@ async fn download_file(
 ) -> Result<PathBuf, ServiceError> {
     let (saved, _) =
         download_file_service::download_file_to_dir(client, &file.url, directory).await?;
-    if import_service::is_importable_upload(&saved) {
+    let wanted = Path::new(&file.name);
+    if import_service::is_importable_upload(&saved) && is_archive(&saved) == is_archive(wanted) {
         return Ok(saved);
     }
     let renamed =
@@ -550,11 +553,24 @@ async fn download_file(
     Ok(renamed)
 }
 
-/// The first 100 characters of the cleansed title, or `"model"`. The character cut keeps the name
-/// under the 255-byte file-name limit; the import turns it into the group name.
+/// The start of the cleansed title, cut at a character boundary so the name stays under the
+/// 255-byte file-name limit (with room for a `_N` suffix), or `"model"`. The import turns it
+/// into the group name.
+const DIRECTORY_NAME_MAX_BYTES: usize = 200;
+
 fn directory_name(title: &str) -> String {
-    let name: String = cleanse_evil_from_name(title).chars().take(100).collect();
-    let name = name.trim();
+    let cleansed = cleanse_evil_from_name(title);
+    let mut end = cleansed.len();
+    if end > DIRECTORY_NAME_MAX_BYTES {
+        end = cleansed
+            .char_indices()
+            .map(|(index, character)| index + character.len_utf8())
+            .take_while(|byte_end| *byte_end <= DIRECTORY_NAME_MAX_BYTES)
+            .last()
+            .unwrap_or(0);
+    }
+
+    let name = cleansed[..end].trim();
     if name.is_empty() {
         return String::from("model");
     }
@@ -1248,9 +1264,22 @@ mod tests {
         let long: String = ('a'..='z').cycle().take(300).collect();
         assert_eq!(
             super::directory_name(&long),
-            long.chars().take(100).collect::<String>()
+            long.chars()
+                .take(super::DIRECTORY_NAME_MAX_BYTES)
+                .collect::<String>()
         );
-        assert_eq!(super::directory_name(&"é".repeat(150)), "é".repeat(100));
+        assert_eq!(
+            super::directory_name(&"é".repeat(150)),
+            "é".repeat(super::DIRECTORY_NAME_MAX_BYTES / 2)
+        );
+        // 150 CJK characters are 450 bytes, over the file-name limit, so the cut is by bytes.
+        let cjk = super::directory_name(&"中".repeat(150));
+        assert!(cjk.len() <= super::DIRECTORY_NAME_MAX_BYTES);
+        assert_eq!(cjk.chars().count(), super::DIRECTORY_NAME_MAX_BYTES / 3);
+        // The cut never splits a character.
+        let emoji = super::directory_name(&"\u{1f600}".repeat(150));
+        assert_eq!(emoji.chars().count(), super::DIRECTORY_NAME_MAX_BYTES / 4);
+        assert!(emoji.chars().all(|character| character == '\u{1f600}'));
     }
 
     #[tokio::test]
@@ -1330,6 +1359,51 @@ mod tests {
             std::fs::read(directory.join("part.stl")).unwrap(),
             b"solid part"
         );
+        remove_download(&directory);
+    }
+
+    #[tokio::test]
+    async fn download_into_renames_a_model_file_the_response_named_as_a_zip() {
+        let server = wiremock::MockServer::start().await;
+        serve_file(
+            &server,
+            "/part.zip",
+            wiremock::ResponseTemplate::new(200).set_body_bytes(b"solid part".to_vec()),
+        )
+        .await;
+        let files = vec![remote_file(
+            "part.stl",
+            &format!("{}/part.zip", server.uri()),
+        )];
+
+        let directory = super::download_into(&reqwest::Client::new(), files, "Part")
+            .await
+            .unwrap();
+
+        assert_eq!(file_names(&directory), vec!["part.stl"]);
+        remove_download(&directory);
+    }
+
+    #[tokio::test]
+    async fn download_into_renames_an_archive_the_response_named_as_a_model_file() {
+        let server = wiremock::MockServer::start().await;
+        serve_file(
+            &server,
+            "/pack.stl",
+            wiremock::ResponseTemplate::new(200)
+                .set_body_bytes(zip_bytes(&[("inside.stl", "solid inside")], &[])),
+        )
+        .await;
+        let files = vec![remote_file(
+            "pack.zip",
+            &format!("{}/pack.stl", server.uri()),
+        )];
+
+        let directory = super::download_into(&reqwest::Client::new(), files, "Pack")
+            .await
+            .unwrap();
+
+        assert_eq!(file_names(&directory), vec!["inside.stl"]);
         remove_download(&directory);
     }
 

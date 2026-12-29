@@ -233,15 +233,55 @@ describe("model search state", () => {
 
   it("queries a site turned on during a search once, for the current text", async () => {
     configuration.model_search_disabled_sites = ["B"];
-    const api = fakeApi((site) => Promise.resolve(page([result(site, site)])));
+    const pendingA = deferred<ModelSearchPage>();
+    const api = fakeApi((site) =>
+      site === "A"
+        ? pendingA.promise
+        : Promise.resolve(page([result(site, site)])),
+    );
+    modelSearch.text = "benchy";
+    const search = runSearch(api);
+    api.search.mockClear();
+
+    await toggleSite(api, "B");
+    pendingA.resolve(page([result("A", "A")]));
+    await search;
+
+    expect(api.search).toHaveBeenCalledExactlyOnceWith("B", "benchy", 1);
+    expect(visibleIds()).toEqual(["A:A", "B:B"]);
+  });
+
+  it("retries a site whose next page failed on the following Load more", async () => {
+    let failedOnce = false;
+    const api = fakeApi((site, _text, pageNumber) => {
+      if (site === "A" && pageNumber === 2 && !failedOnce) {
+        failedOnce = true;
+        return Promise.reject(new Error("timeout"));
+      }
+
+      // Only A's first page has more, so only A is ever Load more'd.
+      const hasMore = site === "A" && pageNumber === 1;
+      return Promise.resolve(
+        page([result(site, `${site}${pageNumber}`)], hasMore),
+      );
+    });
     modelSearch.text = "benchy";
     await runSearch(api);
     api.search.mockClear();
 
-    await toggleSite(api, "B");
+    await loadMore(api);
+    expect(modelSearch.statusBySite.A?.state).toBe("failed");
+    expect(modelSearch.statusBySite.A?.hasMore).toBe(true);
+    expect(modelSearch.resultsBySite.A).toEqual([result("A", "A1")]);
+    api.search.mockClear();
 
-    expect(api.search).toHaveBeenCalledExactlyOnceWith("B", "benchy", 1);
-    expect(visibleIds()).toEqual(["A:A", "B:B"]);
+    await loadMore(api);
+    expect(api.search).toHaveBeenCalledExactlyOnceWith("A", "benchy", 2);
+    expect(modelSearch.statusBySite.A?.state).toBe("done");
+    expect(modelSearch.resultsBySite.A).toEqual([
+      result("A", "A1"),
+      result("A", "A2"),
+    ]);
   });
 
   it("with free only, hides a paid-only card and makes a card's free source its primary", async () => {
