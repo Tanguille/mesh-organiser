@@ -207,8 +207,8 @@ importers:
         specifier: ^8.7.0
         version: 8.7.0(svelte@5.63.0)(three@0.188.0)
       '@threlte/extras':
-        specifier: ^9.25.1
-        version: 9.25.1(@types/three@0.188.0)(svelte@5.63.0)(three@0.188.0)
+        specifier: ^9.25.2
+        version: 9.25.2(@types/three@0.188.0)(svelte@5.63.0)(three@0.188.0)
       '@types/qs':
         specifier: ^6.15.1
         version: 6.15.1
@@ -1017,8 +1017,8 @@ packages:
       svelte: '>=5'
       three: '>=0.172'
 
-  '@threlte/extras@9.25.1':
-    resolution: {integrity: sha512-lW2s8jzIK+uJfgJn0HNzI4nig+mAOjs41rm5FgQgGG3Zx2JjRRZfe1k1j+wDg4/SKJ3wQJQGxh5//9ww2SA3Ug==}
+  '@threlte/extras@9.25.2':
+    resolution: {integrity: sha512-LM8MUDHK3fyfLLWjwb+jXYtHoz/y71OOJHCwAoyeYJNQPG36sc6FCUCV/C4C06HRfOaT1g8F6tetQD17+fUGcA==}
     peerDependencies:
       svelte: '>=5'
       three: '>=0.172'
@@ -2368,7 +2368,7 @@ snapshots:
       svelte: 5.63.0
       three: 0.188.0
 
-  '@threlte/extras@9.25.1(@types/three@0.188.0)(svelte@5.63.0)(three@0.188.0)':
+  '@threlte/extras@9.25.2(@types/three@0.188.0)(svelte@5.63.0)(three@0.188.0)':
     dependencies:
       '@threejs-kit/instanced-sprite-mesh': 2.5.1(@types/three@0.188.0)(three@0.188.0)
       camera-controls: 3.1.2(three@0.188.0)
