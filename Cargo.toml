@@ -52,7 +52,7 @@ openidconnect = { version = "4.1.1", default-features = false }
 password-auth = "2.0.0"
 rand = "0.10.5"
 regex = "1.13.2"
-reqwest = { version = "0.13.5", default-features = false }
+reqwest = { version = "0.13.6", default-features = false }
 rmcp = "3.17.1"
 rmp-serde = "1.3.1"
 schemars = "1.2.3"
