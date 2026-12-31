@@ -4536,7 +4536,7 @@ checksum = "d86a77b7d9cdebd9643c180c158748db7d894b24a3935ed4b5843e698ae086eb"
 dependencies = [
  "base64 0.23.1",
  "indexmap 2.15.0",
- "quick-xml",
+ "quick-xml 0.42.0",
  "serde",
  "time",
 ]
@@ -4732,6 +4732,15 @@ name = "quick-xml"
 version = "0.42.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
+name = "quick-xml"
+version = "0.43.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7"
 dependencies = [
  "memchr",
  "serde",
@@ -6915,11 +6924,11 @@ dependencies = [
 
 [[package]]
 name = "threemf"
-version = "0.8.1"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb7bb9d8a02944be801b2d113eee6330f73b8669445fb5f3b28e842f06b16f73"
+checksum = "e9c9d0bcf0c3c7d36c6c3253ba947676aab4bc3c27018310ec497f6b54a1e581"
 dependencies = [
- "quick-xml",
+ "quick-xml 0.43.0",
  "serde",
  "thiserror 2.0.27",
  "zip",
