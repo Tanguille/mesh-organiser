@@ -657,6 +657,22 @@ fn https_url(value: &str) -> Option<String> {
         .map(String::from)
 }
 
+/// The licence name for `code` on a site that numbers the Creative Commons and
+/// standard licences in the order of its own web app's licence list, starting at `first`.
+const fn numbered_license_name(code: i64, first: i64) -> Option<&'static str> {
+    match code - first {
+        0 => Some("CC BY"),
+        1 => Some("CC BY-SA"),
+        2 => Some("CC BY-NC"),
+        3 => Some("CC BY-NC-SA"),
+        4 => Some("CC BY-ND"),
+        5 => Some("CC BY-NC-ND"),
+        6 => Some("CC0"),
+        7 => Some("Standard Digital File License"),
+        _ => None,
+    }
+}
+
 /// Parses a result id, so only digits ever reach an API path or body.
 fn numeric_id(id: &str) -> Result<u64, ServiceError> {
     id.parse()

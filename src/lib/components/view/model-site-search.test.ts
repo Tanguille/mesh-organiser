@@ -25,6 +25,7 @@ import type {
   ModelSearchResult,
   ModelSiteInfo,
 } from "#lib/api/shared/model_search_api";
+import { result, siteInfo } from "#lib/api/shared/model_search_fixtures";
 import { configuration } from "#lib/configuration.svelte";
 import { clearSearch, modelSearch } from "#lib/model_search.svelte";
 import ModelSiteSearch from "./model-site-search.svelte";
@@ -41,37 +42,6 @@ vi.hoisted(() => {
 });
 const toastPromise = vi.hoisted(() => vi.fn());
 vi.mock("svelte-sonner", () => ({ toast: { promise: toastPromise } }));
-
-function siteInfo(site: string, usable = true): ModelSiteInfo {
-  return {
-    site,
-    name: `${site} name`,
-    home_url: `https://${site.toLowerCase()}.example`,
-    credential_url: null,
-    usable,
-    direct_import: true,
-  };
-}
-
-function result(
-  site: string,
-  id: string,
-  overrides: Partial<ModelSearchResult> = {},
-): ModelSearchResult {
-  return {
-    site,
-    id,
-    title: `Model ${id}`,
-    author: `author-${id}`,
-    thumbnail_url: null,
-    page_url: `https://${site.toLowerCase()}.example/${id}`,
-    license: null,
-    free: true,
-    tags: [],
-    direct_import: true,
-    ...overrides,
-  };
-}
 
 function fakeApi(
   sites: ModelSiteInfo[],

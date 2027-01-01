@@ -9,7 +9,7 @@ import {
 import { configuration } from "#lib/configuration.svelte";
 import { isCommandError } from "#lib/utils";
 
-export interface SiteStatus {
+interface SiteStatus {
   state: "idle" | "loading" | "done" | "failed";
   page: number;
   hasMore: boolean;

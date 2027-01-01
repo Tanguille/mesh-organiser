@@ -6,28 +6,9 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { mergeSearchResults, type ModelSearchResult } from "./model_search_api";
+import { mergeSearchResults } from "./model_search_api";
+import { result } from "./model_search_fixtures";
 import { configurationDefault } from "./settings_api";
-
-function result(
-  site: string,
-  id: string,
-  overrides: Partial<ModelSearchResult> = {},
-): ModelSearchResult {
-  return {
-    site,
-    id,
-    title: `Model ${id}`,
-    author: `author-${id}`,
-    thumbnail_url: null,
-    page_url: `https://${site.toLowerCase()}.example/${id}`,
-    license: null,
-    free: true,
-    tags: [],
-    direct_import: true,
-    ...overrides,
-  };
-}
 
 const siteOrder = ["Printables", "MakerWorld", "Thingiverse", "Sketchfab"];
 

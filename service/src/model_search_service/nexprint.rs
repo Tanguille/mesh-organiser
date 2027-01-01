@@ -69,27 +69,15 @@ fn to_result(item: Item) -> Option<SearchResult> {
         author: item.author_name,
         thumbnail_url: item.cover_img_url.as_deref().and_then(super::https_url),
         page_url,
-        license: item.license_type.and_then(license_name).map(String::from),
+        license: item
+            .license_type
+            .and_then(|code| super::numbered_license_name(code, 0))
+            .map(String::from),
         // The list has no price field.
         free: true,
         tags: Vec::new(),
         direct_import: false,
     })
-}
-
-/// The `licenseType` codes, as the enum in the site's own web app defines them.
-const fn license_name(code: i64) -> Option<&'static str> {
-    match code {
-        0 => Some("CC BY"),
-        1 => Some("CC BY-SA"),
-        2 => Some("CC BY-NC"),
-        3 => Some("CC BY-NC-SA"),
-        4 => Some("CC BY-ND"),
-        5 => Some("CC BY-NC-ND"),
-        6 => Some("CC0"),
-        7 => Some("Standard Digital File License"),
-        _ => None,
-    }
 }
 
 fn is_plain_id(id: &str) -> bool {

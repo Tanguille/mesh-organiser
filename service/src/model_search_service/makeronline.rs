@@ -63,26 +63,14 @@ fn to_result(item: Item) -> Option<SearchResult> {
         author: item.user_display_name,
         thumbnail_url: item.mold_image.as_deref().and_then(super::https_url),
         page_url,
-        license: item.license.and_then(license_name).map(String::from),
+        license: item
+            .license
+            .and_then(|code| super::numbered_license_name(code, 1))
+            .map(String::from),
         free: !item.is_premium,
         tags: Vec::new(),
         direct_import: false,
     })
-}
-
-/// The `license` codes, as the licence list in the site's own web app defines them.
-const fn license_name(code: i64) -> Option<&'static str> {
-    match code {
-        1 => Some("CC BY"),
-        2 => Some("CC BY-SA"),
-        3 => Some("CC BY-NC"),
-        4 => Some("CC BY-NC-SA"),
-        5 => Some("CC BY-ND"),
-        6 => Some("CC BY-NC-ND"),
-        7 => Some("CC0"),
-        8 => Some("Standard Digital File License"),
-        _ => None,
-    }
 }
 
 #[cfg(test)]

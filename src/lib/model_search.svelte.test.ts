@@ -12,8 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ModelSearchPage,
   ModelSearchResult,
-  ModelSiteInfo,
 } from "#lib/api/shared/model_search_api";
+import { result, siteInfo } from "#lib/api/shared/model_search_fixtures";
 import { configuration } from "#lib/configuration.svelte";
 import {
   clearSearch,
@@ -23,37 +23,6 @@ import {
   toggleSite,
   visibleResults,
 } from "./model_search.svelte";
-
-function siteInfo(site: string, usable = true): ModelSiteInfo {
-  return {
-    site,
-    name: `${site} name`,
-    home_url: `https://${site.toLowerCase()}.example`,
-    credential_url: null,
-    usable,
-    direct_import: true,
-  };
-}
-
-function result(
-  site: string,
-  id: string,
-  overrides: Partial<ModelSearchResult> = {},
-): ModelSearchResult {
-  return {
-    site,
-    id,
-    title: `Model ${id}`,
-    author: `author-${id}`,
-    thumbnail_url: null,
-    page_url: `https://${site.toLowerCase()}.example/${id}`,
-    license: null,
-    free: true,
-    tags: [],
-    direct_import: true,
-    ...overrides,
-  };
-}
 
 function page(results: ModelSearchResult[], hasMore = false): ModelSearchPage {
   return { results, total: null, has_more: hasMore };
