@@ -110,7 +110,7 @@ async fn apply_local_account(app_state: &AppState) -> Result<(), Box<dyn Error>>
     let local_pass = env::var(ENV_LOCAL_ACCOUNT_PASSWORD).unwrap_or_else(|_| {
         let key = Key::generate();
         let key_bytes = key.master();
-        let mut pass = String::new();
+        let mut pass = String::default();
         for byte in key_bytes {
             write!(pass, "{byte:02X}").expect("write to String is infallible");
         }
@@ -359,6 +359,7 @@ impl App {
             .merge(oidc_router)
             .merge(crate::controller::blob_controller::router())
             .merge(crate::controller::model_controller::router())
+            .merge(crate::controller::model_search_controller::router())
             .merge(crate::controller::group_controller::router())
             .merge(crate::controller::label_controller::router())
             .merge(crate::controller::resource_controller::router())

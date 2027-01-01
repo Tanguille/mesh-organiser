@@ -18,6 +18,8 @@ import { IResourceFolderApi } from "../shared/resource_folder_api";
 import { IResourceApi } from "../shared/resource_api";
 import { ISettingsApi } from "../shared/settings_api";
 import { ITauriImportApi } from "../shared/tauri_import_api";
+import { IModelSearchApi } from "../shared/model_search_api";
+import { TauriModelSearchApi } from "./model_search";
 import {
   configuration,
   currentUser as globalCurrentUser,
@@ -211,6 +213,7 @@ export async function initTauriLocalApis(): Promise<void> {
   container.addSingleton(IResourceFolderApi, resourceFolder);
   container.addSingleton(IResourceApi, resource);
   container.addSingleton(ITauriImportApi, tauriImport);
+  container.addSingleton(IModelSearchApi, new TauriModelSearchApi(tauriImport));
   container.addSingleton(ISidebarStateApi, () => getSidebarState(false));
   container.addSingleton(IDiskUsageInfoApi, diskUsageInfoApi);
   container.addSingleton(ISlicerApi, slicerApi);

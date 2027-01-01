@@ -23,6 +23,7 @@ export class SettingsApi implements ISettingsApi {
       SettingSection.ThumbnailGeneration,
       SettingSection.ModelPreview,
       SettingSection.ImportExport,
+      SettingSection.ModelSites,
       SettingSection.DeepLink,
       SettingSection.CustomSlicer,
       SettingSection.Behaviour,

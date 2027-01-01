@@ -44,6 +44,8 @@ import { IThreemfApi } from "../shared/threemf_api";
 import { WebUserAdminApi } from "./user_admin";
 import { WebShareApi } from "./share";
 import { IShareApi } from "../shared/share_api";
+import { WebModelSearchApi } from "./model_search";
+import { IModelSearchApi } from "../shared/model_search_api";
 
 export async function initWebApi(): Promise<void> {
   resetContainer();
@@ -103,6 +105,7 @@ export async function initWebApi(): Promise<void> {
   container.addSingleton(IThreemfApi, threemf);
   container.addSingleton(IUserManageSelfApi, userAdmin);
   container.addSingleton(IShareApi, shareApi);
+  container.addSingleton(IModelSearchApi, new WebModelSearchApi(request));
 
   if (currentUser.permissions.admin) {
     container.addSingleton(IAdminUserApi, userAdmin);

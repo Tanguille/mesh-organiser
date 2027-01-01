@@ -137,6 +137,52 @@ async fn label_last_modified(db: &DbContext, label_id: i64) -> String {
         .unwrap()
 }
 
+async fn add_linked_model(db: &DbContext, user: &User, sha256: &str, link: &str) -> i64 {
+    let blob_id = blob_db::add_blob(db, sha256, "stl", 1, None).await.unwrap();
+
+    model_db::add_model(db, user, sha256, blob_id, Some(link), None)
+        .await
+        .unwrap()
+}
+
+async fn used_links(db: &DbContext, user: &User, links: &[&str]) -> Vec<String> {
+    let links: Vec<String> = links.iter().map(ToString::to_string).collect();
+    let mut found = model_db::get_used_links(db, user, &links).await.unwrap();
+    found.sort();
+
+    found
+}
+
+#[tokio::test]
+async fn get_used_links_returns_each_link_of_the_users_live_models_once() {
+    let (_dir, db) = test_db().await;
+    let user = user_db::get_user_by_id(&db, 1).await.unwrap().unwrap();
+    let other_user = add_other_user(&db).await;
+    add_linked_model(&db, &user, "single", "https://a.test/single").await;
+    add_linked_model(&db, &user, "twin-1", "https://a.test/twin").await;
+    add_linked_model(&db, &user, "twin-2", "https://a.test/twin").await;
+    let trashed_id = add_linked_model(&db, &user, "trashed", "https://a.test/trashed").await;
+    add_linked_model(&db, &other_user, "foreign", "https://a.test/foreign").await;
+    add_linked_model(&db, &user, "unasked", "https://a.test/unasked").await;
+    trash(&db, &user, &[trashed_id]).await;
+
+    let found = used_links(
+        &db,
+        &user,
+        &[
+            "https://a.test/single",
+            "https://a.test/twin",
+            "https://a.test/trashed",
+            "https://a.test/foreign",
+            "https://a.test/unused",
+        ],
+    )
+    .await;
+
+    assert_eq!(found, vec!["https://a.test/single", "https://a.test/twin"]);
+    assert_eq!(used_links(&db, &user, &[]).await, Vec::<String>::new());
+}
+
 fn timestamp(year: u16) -> String {
     format!("{year}-01-01T00:00:00Z")
 }

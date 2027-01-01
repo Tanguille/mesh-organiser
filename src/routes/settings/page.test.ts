@@ -69,3 +69,70 @@ describe("settings trash retention", () => {
     },
   );
 });
+
+describe("settings model sites card", () => {
+  function renderWithSections(sections: SettingSection[]) {
+    getContainer().addSingleton(ISettingsApi, {
+      availableSections: () => sections,
+    });
+    render(Page);
+  }
+
+  const siteKeys = [
+    "thingiverse_token",
+    "myminifactory_api_key",
+    "cults3d_username",
+    "cults3d_api_key",
+  ] as const;
+
+  function siteKeyValues(source = configuration) {
+    return Object.fromEntries(siteKeys.map((key) => [key, source[key]]));
+  }
+
+  afterEach(() => {
+    resetContainer();
+    Object.assign(configuration, siteKeyValues(configurationDefault()));
+  });
+
+  it.each([
+    ["Thingiverse app token", "thingiverse_token"],
+    ["MyMiniFactory API key", "myminifactory_api_key"],
+    ["Cults3D username", "cults3d_username"],
+    ["Cults3D API key", "cults3d_api_key"],
+  ] as const)(
+    "stores what is typed into the %s field in configuration.%s only",
+    async (label, configKey) => {
+      renderWithSections([SettingSection.ModelSites]);
+      const before = siteKeyValues();
+
+      await fireEvent.input(screen.getByLabelText(label), {
+        target: { value: "typed-value-123" },
+      });
+
+      expect(siteKeyValues()).toEqual({
+        ...before,
+        [configKey]: "typed-value-123",
+      });
+    },
+  );
+
+  it("is absent when the settings api's sections do not include ModelSites", () => {
+    renderWithSections([SettingSection.Behaviour]);
+
+    expect(screen.queryByText("Model sites")).toBeNull();
+    expect(screen.queryByLabelText("Thingiverse app token")).toBeNull();
+    expect(screen.queryByLabelText("MyMiniFactory API key")).toBeNull();
+    expect(screen.queryByLabelText("Cults3D username")).toBeNull();
+    expect(screen.queryByLabelText("Cults3D API key")).toBeNull();
+  });
+
+  it.each([
+    "Thingiverse app token",
+    "MyMiniFactory API key",
+    "Cults3D API key",
+  ])("renders the %s input as a password field", (label) => {
+    renderWithSections([SettingSection.ModelSites]);
+
+    expect(screen.getByLabelText(label)).toHaveProperty("type", "password");
+  });
+});
