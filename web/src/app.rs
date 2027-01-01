@@ -110,7 +110,7 @@ async fn apply_local_account(app_state: &AppState) -> Result<(), Box<dyn Error>>
     let local_pass = env::var(ENV_LOCAL_ACCOUNT_PASSWORD).unwrap_or_else(|_| {
         let key = Key::generate();
         let key_bytes = key.master();
-        let mut pass = String::new();
+        let mut pass = String::default();
         for byte in key_bytes {
             write!(pass, "{byte:02X}").expect("write to String is infallible");
         }
