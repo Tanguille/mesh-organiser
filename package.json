@@ -57,7 +57,7 @@
     "oxlint": "^1.100.0",
     "oxlint-tailwindcss": "^1.18.0",
     "oxlint-tsgolint": "^7.1.2000",
-    "svelte": "^5.63.1",
+    "svelte": "^5.64.0",
     "svelte-check": "^4.8.2",
     "svelte-sonner": "^1.2.3",
     "tailwind-merge": "^3.7.3",
