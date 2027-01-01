@@ -232,11 +232,11 @@ importers:
         specifier: ^1.96.0
         version: 1.96.0(svelte@5.63.1)
       '@sveltejs/adapter-static':
-        specifier: ^4.0.2
-        version: 4.0.2(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))
+        specifier: ^4.0.3
+        version: 4.0.3(@sveltejs/kit@3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))
       '@sveltejs/kit':
-        specifier: ^3.7.0
-        version: 3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))
+        specifier: ^3.7.1
+        version: 3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.4.0
         version: 7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))
@@ -257,7 +257,7 @@ importers:
         version: 7.0.0-dev.20260707.2
       bits-ui:
         specifier: ^2.24.5
-        version: 2.24.5(@internationalized/date@3.12.4)(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)
+        version: 2.24.5(@internationalized/date@3.12.4)(@sveltejs/kit@3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -761,13 +761,13 @@ packages:
     peerDependencies:
       acorn: ^8.9.0
 
-  '@sveltejs/adapter-static@4.0.2':
-    resolution: {integrity: sha512-+kVYuXLFvVLljPrBBT78LTiyV4pYo5Vcv+RsGGb6Mql8zyJ7cW7rnY7t4rl/GjzS/5QnuA7UF+fqD6Gt8Hhpjw==}
+  '@sveltejs/adapter-static@4.0.3':
+    resolution: {integrity: sha512-k9nxNspQoHxkfsR0tjkIvzJSiiguf/ICHrErWCsU01n/XMz/TywhU6vN+EAQJ2hZ1NuMskGLfDTrcdbgLsec/A==}
     peerDependencies:
       '@sveltejs/kit': ^3.0.0-next.0
 
-  '@sveltejs/kit@3.7.0':
-    resolution: {integrity: sha512-b7RdZz/kVnJNUv1RmX1T1hCaiz9nZ0COPhIHmWS7RFTWhRJ0fV9QnqRU3pv+F65bO6fOhE8IRoBE0/8TazMdAg==}
+  '@sveltejs/kit@3.7.1':
+    resolution: {integrity: sha512-qsGHlsIBg9Z2i7ORjuv8irgNZxECb9xtecJKTNyR2WyxlnFwMChlkLKFnjfalsoZvrFs3kJ/+ZDcX4wV1wTQ+Q==}
     engines: {node: '>=22.17'}
     hasBin: true
     peerDependencies:
@@ -2151,11 +2151,11 @@ snapshots:
     dependencies:
       acorn: 8.19.0
 
-  '@sveltejs/adapter-static@4.0.2(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))':
+  '@sveltejs/adapter-static@4.0.3(@sveltejs/kit@3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))':
     dependencies:
-      '@sveltejs/kit': 3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))
+      '@sveltejs/kit': 3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))
 
-  '@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))':
+  '@sveltejs/kit@3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@rolldown/pluginutils': 1.1.1
@@ -2472,15 +2472,15 @@ snapshots:
     dependencies:
       require-from-string: 2.0.2
 
-  bits-ui@2.24.5(@internationalized/date@3.12.4)(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1):
+  bits-ui@2.24.5(@internationalized/date@3.12.4)(@sveltejs/kit@3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1):
     dependencies:
       '@floating-ui/core': 1.8.0
       '@floating-ui/dom': 1.8.0
       '@internationalized/date': 3.12.4
       esm-env: 1.2.2
-      runed: 0.35.1(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)
+      runed: 0.35.1(@sveltejs/kit@3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)
       svelte: 5.63.1
-      svelte-toolbelt: 0.10.7(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)
+      svelte-toolbelt: 0.10.7(@sveltejs/kit@3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)
       tabbable: 6.5.2
     transitivePeerDependencies:
       - '@sveltejs/kit'
@@ -2885,14 +2885,14 @@ snapshots:
       esm-env: 1.2.2
       svelte: 5.63.1
 
-  runed@0.35.1(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1):
+  runed@0.35.1(@sveltejs/kit@3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1):
     dependencies:
       dequal: 2.0.3
       esm-env: 1.2.2
       lz-string: 1.5.0
       svelte: 5.63.1
     optionalDependencies:
-      '@sveltejs/kit': 3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))
+      '@sveltejs/kit': 3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))
 
   sade@1.8.1:
     dependencies:
@@ -2963,10 +2963,10 @@ snapshots:
     dependencies:
       svelte: 5.63.1
 
-  svelte-toolbelt@0.10.7(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1):
+  svelte-toolbelt@0.10.7(@sveltejs/kit@3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1):
     dependencies:
       clsx: 2.1.1
-      runed: 0.35.1(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)
+      runed: 0.35.1(@sveltejs/kit@3.7.1(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)))(svelte@5.63.1)
       style-to-object: 1.0.14
       svelte: 5.63.1
     transitivePeerDependencies:
